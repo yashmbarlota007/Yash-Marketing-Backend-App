@@ -4,6 +4,73 @@
 window._dealerCommentsCache = window._dealerCommentsCache || {};
 const DEALER_GAS_URL = "https://script.google.com/macros/s/AKfycbw_HtJl9dqW4J4OnjMZkDTM98nKmuvcwfnh7vnoBKWJGdlB2afWqKRi2nn19AgVkm1t8A/exec";
 
+// ⚡ LIVE DEALER PRODUCT CATALOG SYNC (Resolves all 1,172+ images & DealerPrices automatically)
+let _lastCatalogSyncTime = 0;
+let _catalogSyncPromise = null;
+
+function enrichAllOrdersInMemory() {
+    if (!window.appData || !Array.isArray(window.appData.rawArray)) return false;
+    let changed = false;
+    window.appData.rawArray.forEach(o => {
+        if (!o || !Array.isArray(o.items)) return;
+        o.items.forEach(it => {
+            if (typeof resolveProductDetails === 'function') {
+                const res = resolveProductDetails(it);
+                if (res.name && res.name !== it.name) { it.name = res.name; changed = true; }
+                if (res.unitPrice > 0 && (!it.unitPrice || it.unitPrice <= 0)) { it.unitPrice = res.unitPrice; changed = true; }
+                if (res.totalValue > 0 && (!it.totalValue || it.totalValue <= 0)) { it.totalValue = res.totalValue; changed = true; }
+                if (res.image && !it.image) { it.image = res.image; changed = true; }
+                if (res.brand && (!it.brand || it.brand === 'Unknown')) { it.brand = res.brand; changed = true; }
+            }
+        });
+    });
+    return changed;
+}
+
+function syncLiveCatalogFromDealer(force = false) {
+    const now = Date.now();
+    if (!force && _catalogSyncPromise) return _catalogSyncPromise;
+    if (!force && _lastCatalogSyncTime > 0 && (now - _lastCatalogSyncTime) < 180000) {
+        return Promise.resolve(window.LIVE_PRODUCT_INDEX);
+    }
+
+    _catalogSyncPromise = fetch(DEALER_GAS_URL + '?t=' + now, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'getProducts' })
+    })
+    .then(r => r.json())
+    .then(res => {
+        const list = (res && res.success && Array.isArray(res.data)) ? res.data : (Array.isArray(res) ? res : null);
+        if (list && list.length > 0) {
+            _lastCatalogSyncTime = Date.now();
+            try {
+                localStorage.setItem('ym_live_products_v1', JSON.stringify({ data: list, timestamp: _lastCatalogSyncTime }));
+            } catch (_) {}
+            if (typeof buildLiveCatalogIndex === 'function') {
+                buildLiveCatalogIndex(list);
+            }
+            const changed = enrichAllOrdersInMemory();
+            if (changed) {
+                if (typeof applyDateFilter === 'function') applyDateFilter();
+                const modal = document.getElementById('detailModal');
+                if (modal && !modal.classList.contains('hidden') && currentActiveOrder && typeof openOrderModal === 'function') {
+                    openOrderModal(currentActiveOrder.orderId);
+                }
+            }
+        }
+        return window.LIVE_PRODUCT_INDEX;
+    })
+    .catch(err => {
+        console.warn('Live dealer catalog sync notice:', err);
+        return window.LIVE_PRODUCT_INDEX;
+    })
+    .finally(() => {
+        _catalogSyncPromise = null;
+    });
+
+    return _catalogSyncPromise;
+}
+
 async function fetchMissingDealerComment(order) {
     if (!order || !order.orderId) return "";
     if (window._dealerCommentsCache[order.orderId]) {
@@ -97,6 +164,7 @@ async function fetchOrders(isSilent = false) {
                 if (cachedParsed && Array.isArray(cachedParsed.data) && cachedParsed.data.length > 0) {
                     console.log("⚡ [CACHE] Pre-loading " + cachedParsed.data.length + " orders from local storage for 0ms boot");
                     window.appData.rawArray = cachedParsed.data;
+                    enrichAllOrdersInMemory();
                     cachedParsed.data.forEach(o => { if (o && o.orderId) window.appData.orders[o.orderId] = o; });
                     if (cachedParsed.settings) window.appSettings = cachedParsed.settings;
                     if (typeof applyDateFilter === 'function') applyDateFilter();
@@ -111,6 +179,9 @@ async function fetchOrders(isSilent = false) {
         }
     }
     
+    // Sync live 1,172+ dealer catalog in background (resolves any missing new product photos/prices)
+    syncLiveCatalogFromDealer(false);
+
     try {
         const response = await gasRequest({ action: 'getOrders', staffName: currentUserName });
         
@@ -212,7 +283,7 @@ async function fetchOrders(isSilent = false) {
                 }
             });
 
-            // Auto-enrich product names, unit prices, and images from catalog
+            // Auto-enrich product names, unit prices, and images from live + static catalog
             incoming.forEach(o => {
                 if (Array.isArray(o.items)) {
                     o.items.forEach(it => {
@@ -221,6 +292,8 @@ async function fetchOrders(isSilent = false) {
                             it.name = res.name;
                             it.unitPrice = res.unitPrice;
                             it.totalValue = res.totalValue;
+                            if (res.image && !it.image) it.image = res.image;
+                            if (res.brand && (!it.brand || it.brand === 'Unknown')) it.brand = res.brand;
                         }
                     });
                 }
@@ -479,7 +552,7 @@ async function submitStage(stageNum) {
             let processed = [], short = [];
             let stockItems = (currentActiveOrder.items || []).filter(item => {
                 let n = (item.name || "").trim();
-                return !n.match(/(?:DEALER NOTE|DEALER COMMENT|REMARK|NOTE|Discount|APPLIED:|Rewards Unlocked|FREE ITEM)/i);
+                return !n.match(/(?:DEALER NOTE|DEALER COMMENT|REMARK|NOTE|Discount|APPLIED:|Rewards Unlocked|FREE ITEM|SCHEME OFFER|SCHEME PRODUCTS|NO EXTRA DISCOUNT|0% Extra Disc)/i);
             });
             if (stockItems.length === 0) stockItems = currentActiveOrder.items || [];
             
