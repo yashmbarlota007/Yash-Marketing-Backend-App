@@ -191,8 +191,150 @@ function formatExactDate(dateString) {
     return `Received: ${day}/${month}/${year} ${hours}:${mins} ${ampm}`;
 }
 
+function normalizeCatalogText(str) {
+    return String(str || '')
+        .toLowerCase()
+        .replace(/accessaries/g, 'accessories')
+        .replace(/airdropes|airpodes/g, 'airdopes')
+        .replace(/cabble/g, 'cable')
+        .replace(/chorme/g, 'chrome')
+        .replace(/magnacharge/g, 'magma charge')
+        .replace(/trolly/g, 'trolley')
+        .replace(/[^a-z0-9]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function compactCatalogKey(str) {
+    return normalizeCatalogText(str).replace(/\s+/g, '');
+}
+
+function formatCatalogImageUrl(url) {
+    if (!url) return '';
+    let u = String(url).trim();
+    if (!u) return '';
+    if (u.startsWith('//')) u = 'https:' + u;
+    if (u.includes('drive.google.com')) {
+        let dMatch = u.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || u.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        let idMatch = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        let fileId = dMatch ? dMatch[1] : (idMatch ? idMatch[1] : '');
+        if (fileId) return `https://drive.google.com/thumbnail?id=${fileId}&sz=w600`;
+    }
+    return u;
+}
+
+function buildLiveCatalogIndex(liveProductsList) {
+    const idx = { byCode: {}, byNormName: {}, byCompactName: {}, items: [] };
+
+    const upsertEntry = (entry) => {
+        if (!entry || !entry.name) return;
+        const code = String(entry.code || '').trim().toUpperCase();
+        const normName = normalizeCatalogText(entry.name);
+        const compName = normName.replace(/\s+/g, '');
+        const normPrice = parseFloat(entry.price || 0) || 0;
+        const normImg = formatCatalogImageUrl(entry.image || '');
+        const normBrand = String(entry.brand || '').trim();
+
+        const mergeInto = (existing) => {
+            if (!existing) {
+                const created = {
+                    code,
+                    name: entry.name,
+                    price: normPrice,
+                    image: normImg,
+                    brand: normBrand,
+                    tokens: normName.split(' ').filter(Boolean)
+                };
+                idx.items.push(created);
+                return created;
+            }
+            if (normPrice > 0 && (!existing.price || existing.price <= 0)) existing.price = normPrice;
+            else if (normPrice > 0 && entry.isLive) existing.price = normPrice;
+            if (normImg && (!existing.image || entry.isLive)) existing.image = normImg;
+            if (normBrand && (!existing.brand || entry.isLive)) existing.brand = normBrand;
+            return existing;
+        };
+
+        let targetObj = (code && idx.byCode[code]) || idx.byNormName[normName] || idx.byCompactName[compName] || null;
+        targetObj = mergeInto(targetObj);
+        if (code) idx.byCode[code] = targetObj;
+        if (normName) idx.byNormName[normName] = targetObj;
+        if (compName) idx.byCompactName[compName] = targetObj;
+    };
+
+    // 1. Seed with built-in static catalog (by BOTH code and name!)
+    const staticMap = window.PRODUCT_CATALOG || {};
+    Object.keys(staticMap).forEach(code => {
+        const arr = staticMap[code];
+        if (Array.isArray(arr) && arr[0]) {
+            upsertEntry({ code, name: arr[0], price: arr[1] || 0, image: '', brand: '', isLive: false });
+        }
+    });
+
+    // 2. Overlay live Dealer Sheet products from localStorage cache or parameter
+    let liveList = Array.isArray(liveProductsList) ? liveProductsList : null;
+    if (!liveList) {
+        try {
+            const cached = localStorage.getItem('ym_live_products_v1');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                if (parsed && Array.isArray(parsed.data)) liveList = parsed.data;
+            }
+        } catch (_) {}
+    }
+
+    if (Array.isArray(liveList)) {
+        liveList.forEach(p => {
+            if (!p) return;
+            const code = String(p.ItemCode || p.itemCode || '').trim();
+            const pName = String(p['Product Name'] || p.ProductName || p.productName || p.name || '').trim();
+            const dp = parseFloat(p.DealerPrice || p.dealerPrice || p.rate || p.price || 0) || 0;
+            const img = String(p.ImageURL || p.imageURL || p.image || '').trim();
+            const brand = String(p.Brand || p.brand || '').trim();
+            if (pName) {
+                upsertEntry({ code, name: pName, price: dp, image: img, brand, isLive: true });
+            }
+        });
+    }
+
+    window.LIVE_PRODUCT_INDEX = idx;
+    return idx;
+}
+
+function findLiveCatalogMatch(rawName, cleanCode) {
+    const idx = window.LIVE_PRODUCT_INDEX || buildLiveCatalogIndex();
+    if (cleanCode && idx.byCode[cleanCode]) return idx.byCode[cleanCode];
+
+    const norm = normalizeCatalogText(rawName);
+    if (norm && idx.byNormName[norm]) return idx.byNormName[norm];
+
+    const comp = norm.replace(/\s+/g, '');
+    if (comp && idx.byCompactName[comp]) return idx.byCompactName[comp];
+
+    // High-confidence token match (e.g. minor typos or trailing word differences)
+    if (norm) {
+        const qTokens = norm.split(' ').filter(t => t.length > 0);
+        if (qTokens.length >= 2) {
+            let best = null;
+            let bestScore = 0;
+            for (let i = 0; i < idx.items.length; i++) {
+                const cand = idx.items[i];
+                if (!cand.tokens || cand.tokens.length === 0) continue;
+                const matches = qTokens.filter(qt => cand.tokens.includes(qt)).length;
+                const score = (2 * matches) / (qTokens.length + cand.tokens.length);
+                if (score >= 0.82 && score > bestScore) {
+                    bestScore = score;
+                    best = cand;
+                }
+            }
+            if (best) return best;
+        }
+    }
+    return null;
+}
+
 function resolveProductDetails(item) {
-    if (!item) return { name: "Product", qty: 1, unitPrice: 0, totalValue: 0 };
+    if (!item) return { name: "Product", qty: 1, unitPrice: 0, totalValue: 0, image: "", brand: "" };
 
     let rawName = String(item.name || item.productName || '').trim();
     let qty = parseInt(item.qty || item.quantity || 1, 10);
@@ -204,32 +346,32 @@ function resolveProductDetails(item) {
     let totalValue = parseFloat(item.totalValue !== undefined && item.totalValue !== null && item.totalValue !== "" ? item.totalValue : 0);
     if (isNaN(totalValue)) totalValue = 0;
 
+    let imageUrl = formatCatalogImageUrl(item.image || item.ImageURL || '');
+    let brandName = String(item.brand || item.Brand || '').trim();
+
     // Check for product codes like YM1192, Product YM1192, YM-0980, etc.
     let codeMatch = rawName.match(/\b(YM[-_ ]?\d{3,5})\b/i);
     let cleanCode = codeMatch ? codeMatch[1].replace(/[-_ ]/g, '').toUpperCase() : '';
 
-    let catalogMap = window.PRODUCT_CATALOG || {};
-    let matched = null;
-
-    if (cleanCode && catalogMap[cleanCode]) {
-        matched = catalogMap[cleanCode];
-    } else if (catalogMap[rawName.toUpperCase()]) {
-        matched = catalogMap[rawName.toUpperCase()];
-    }
+    let matched = findLiveCatalogMatch(rawName, cleanCode);
 
     let finalName = rawName;
     if (matched) {
-        // If generic code name like "Product YM1192", replace with actual catalog name
         if (rawName.startsWith("Product ") || rawName.match(/^YM\d+/i) || !rawName) {
-            finalName = matched[0] || rawName;
+            finalName = matched.name || rawName;
         }
-        // If unitPrice was 0, resolve from catalog
-        if (unitPrice === 0 && matched[1] > 0) {
-            unitPrice = matched[1];
+        if (unitPrice <= 0 && matched.price > 0) {
+            unitPrice = matched.price;
+        }
+        if (!imageUrl && matched.image) {
+            imageUrl = matched.image;
+        }
+        if ((!brandName || brandName === 'Unknown') && matched.brand) {
+            brandName = matched.brand;
         }
     }
 
-    if (totalValue === 0 && unitPrice > 0) {
+    if (totalValue <= 0 && unitPrice > 0) {
         totalValue = unitPrice * qty;
     }
 
@@ -237,7 +379,9 @@ function resolveProductDetails(item) {
         name: finalName || "Product",
         qty: qty,
         unitPrice: unitPrice,
-        totalValue: totalValue
+        totalValue: totalValue,
+        image: imageUrl || "",
+        brand: brandName || "Unknown"
     };
 }
 
