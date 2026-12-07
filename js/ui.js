@@ -1059,19 +1059,61 @@ function openModal(orderId) {
             if (stageNum === 1) { 
                 inputHtml = `<button onclick="generateTallyCSV('${order.orderId}')" class="w-full mt-4 mb-2 bg-amber-400 hover:bg-amber-500 text-amber-950 font-black py-3.5 rounded-xl shadow-xs transition-all active:scale-95 text-sm flex items-center justify-center gap-2 border border-amber-500"><span>📊</span> Export Sales Order for Tally (CSV)</button><p class="text-[10px] font-black text-slate-400 mt-4 mb-1.5 uppercase tracking-widest flex items-center gap-2"><span class="text-indigo-400">⚡</span> Upload Balance Check Proof (Required)</p><p class="text-[9px] text-orange-400 mb-3 italic tracking-widest">Tip: Use "Multi Gallery" if app freezes on Live Camera.</p><div class="flex gap-2 w-full"><label class="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-blue-500 text-slate-800 text-center py-3.5 rounded-xl cursor-pointer text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5">📸 Live Camera<input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelection(this, ${stageNum})"></label><label class="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-blue-500 text-slate-800 text-center py-3.5 rounded-xl cursor-pointer text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5">🖼️ Multi Gallery<input type="file" accept="image/*" multiple class="hidden" onchange="handleFileSelection(this, ${stageNum})"></label></div><div id="previewBox_${stageNum}" class="flex flex-wrap gap-2 mt-3 hidden bg-slate-50 p-2 rounded-xl border border-slate-200"></div><div class="flex items-center justify-between mt-2 bg-emerald-50 rounded-xl px-3 py-1.5 border border-emerald-200 hidden" id="fileStatusContainer_${stageNum}"><p id="fileStatusText_${stageNum}" class="text-[10px] font-black text-emerald-800 py-2 hidden"></p><button id="clearFilesBtn_${stageNum}" onclick="clearQueuedFiles(${stageNum})" class="text-[10px] font-bold text-rose-600 hidden px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 hover:bg-rose-100">Clear Files</button></div><button id="submitBtn_${stageNum}" onclick="submitStage(${stageNum})" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-base">Confirm Check & Execute</button>`;
             } else if (stageNum === 6) { 
-                inputHtml += `<div class="bg-slate-50 border border-slate-200 p-4 rounded-xl mt-4 mb-4"><p class="text-xs text-slate-700 mb-3 uppercase font-black tracking-wider flex items-center gap-2"><span class="text-blue-600 text-base">🚚</span> Logistics Tracking Engine</p><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 block">1. Who took the order?</label><select id="runnerSelect" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-slate-900 outline-none mb-3 font-bold text-sm focus:border-blue-500 shadow-2xs" onchange="if(this.value.includes('Dealer')){document.getElementById('dealerPickupBox').classList.remove('hidden'); let t=document.getElementById('transportSelect'); if(t) t.value='Hand Delivery (Counter Handover)';}else{document.getElementById('dealerPickupBox').classList.add('hidden');} if(this.value==='Others'){document.getElementById('runnerOther').classList.remove('hidden')}else{document.getElementById('runnerOther').classList.add('hidden')}"><option value="" disabled selected>Select Delivery Person...</option><option value="Dealer Khud Aaya (Self Pickup)">🏢 Dealer Khud Aaya (Self Pickup)</option><option value="Dealer Staff / Driver">👤 Dealer Staff / Driver / Relative</option><option value="Vishal Gunjal">Vishal Gunjal</option><option value="Preetam Bogawat">Preetam Bogawat</option><option value="Raghav Korekar">Raghav Korekar</option><option value="Yash Barlota">Yash Barlota</option><option value="Rickshaw wala">Rickshaw wala</option><option value="Others">Others (Type Below)</option></select><input type="text" id="runnerOther" placeholder="Enter person's name..." class="hidden w-full bg-white border border-slate-300 rounded-xl p-3 text-slate-900 outline-none mb-4 font-bold text-sm shadow-2xs"><div id="dealerPickupBox" class="hidden bg-emerald-50 border border-emerald-200 p-3 rounded-xl mb-3 space-y-2"><p class="text-xs font-black text-emerald-900 flex items-center gap-1.5"><span>📸</span> Dealer Handover Photo Proof (Dealer Khud Aaya Hai)</p><p class="text-[10px] text-emerald-700 font-medium">Dealer ka stock receive karte hue live photo khinchein taki proof rahe ki kisne stock liya.</p><input type="text" id="dealerPersonName" placeholder="Kaun aaya hai? (e.g. Rahul Patil - Owner / Bhai)" class="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs font-bold text-slate-800 outline-none shadow-2xs"><div class="flex gap-2"><label class="flex-1 bg-white hover:bg-emerald-100 border-2 border-emerald-300 text-emerald-800 text-center py-2.5 rounded-xl cursor-pointer text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs">📸 Take Dealer Photo<input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelection(this, 6)"></label><label class="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-700 text-center py-2.5 rounded-xl cursor-pointer text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs">🖼️ Multi Gallery<input type="file" accept="image/*" multiple class="hidden" onchange="handleFileSelection(this, 6)"></label></div></div><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 block">2. Which Transport?</label><select id="transportSelect" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-slate-900 outline-none mb-3 font-bold text-sm focus:border-blue-500 shadow-2xs" onchange="if(this.value.includes('Dealer')){document.getElementById('dealerPickupBox').classList.remove('hidden'); let t=document.getElementById('transportSelect'); if(t) t.value='Hand Delivery (Counter Handover)';}else{document.getElementById('dealerPickupBox').classList.add('hidden');} if(this.value==='Others'){document.getElementById('transportOther').classList.remove('hidden')}else{document.getElementById('transportOther').classList.add('hidden')}">
-                    <option value="" disabled selected>Select Transport Partner...</option>
-                    <option value="Aadhunik Courier">Aadhunik Courier</option>
-                    <option value="Ambika Courier">Ambika Courier</option>
-                    <option value="Local">Local</option>
-                    <option value="Delhivery">Delhivery</option>
-                    <option value="ACPL Courier">ACPL Courier</option>
-                    <option value="Blue Dart">Blue Dart</option>
-                    <option value="Tej Couriers">Tej Couriers</option>
-                    <option value="SV Logistics">SV Logistics</option>
-                    <option value="Shree Anjani">Shree Anjani</option>
-                    <option value="Others">Others (Type Below)</option>
-                </select><input type="text" id="transportOther" placeholder="Enter transport name..." class="hidden w-full bg-white border border-slate-300 rounded-xl p-3 text-slate-900 outline-none mb-4 font-bold text-sm shadow-2xs"><button onclick="submitStage(${stageNum})" id="submitBtn_${stageNum}" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-base">Allocate Logistics & Proceed</button></div>`;
+                inputHtml += `
+                    <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl mt-4 mb-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <p class="text-xs text-slate-700 uppercase font-black tracking-wider flex items-center gap-2"><span class="text-blue-600 text-base">🚚</span> Logistics Tracking Engine</p>
+                            <button type="button" onclick="window.activateStage6DealerPickup && window.activateStage6DealerPickup()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black px-2.5 py-1.5 rounded-lg shadow-2xs transition active:scale-95 flex items-center gap-1">
+                                <span>🏢</span> Dealer Khud Aaya?
+                            </button>
+                        </div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 block">1. Who took the order?</label>
+                        <select id="runnerSelect" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-slate-900 outline-none mb-3 font-bold text-sm focus:border-blue-500 shadow-2xs" onchange="if(this.value.includes('Dealer')){document.getElementById('dealerPickupBox').classList.remove('hidden'); let t=document.getElementById('transportSelect'); if(t) t.value='Hand Delivery (Counter Handover)';}else{document.getElementById('dealerPickupBox').classList.add('hidden');} if(this.value==='Others'){document.getElementById('runnerOther').classList.remove('hidden')}else{document.getElementById('runnerOther').classList.add('hidden')}">
+                            <option value="" disabled selected>Select Delivery Person...</option>
+                            <option value="Dealer Khud Aaya (Self Pickup)">🏢 Dealer Khud Aaya (Self Pickup)</option>
+                            <option value="Dealer Staff / Driver">👤 Dealer Staff / Driver / Relative</option>
+                            <option value="Vishal Gunjal">Vishal Gunjal</option>
+                            <option value="Preetam Bogawat">Preetam Bogawat</option>
+                            <option value="Raghav Korekar">Raghav Korekar</option>
+                            <option value="Yash Barlota">Yash Barlota</option>
+                            <option value="Rickshaw wala">Rickshaw wala</option>
+                            <option value="Others">Others (Type Below)</option>
+                        </select>
+                        <input type="text" id="runnerOther" placeholder="Enter person's name..." class="hidden w-full bg-white border border-slate-300 rounded-xl p-3 text-slate-900 outline-none mb-4 font-bold text-sm shadow-2xs">
+                        
+                        <div id="dealerPickupBox" class="hidden bg-emerald-50 border-2 border-emerald-300 p-3.5 rounded-xl mb-3 space-y-2.5 shadow-2xs">
+                            <p class="text-xs font-black text-emerald-950 flex items-center gap-1.5"><span>📸</span> Dealer Handover Photo Proof (Dealer Khud Aaya Hai)</p>
+                            <p class="text-[10px] text-emerald-800 font-semibold">Dealer ya unke staff ka stock lete hue photo upload karein taki pakka proof rahe ki kisne order liya.</p>
+                            <input type="text" id="dealerPersonName" placeholder="Kaun lene aaya hai? (e.g. Rahul Patil - Owner / Bhai)" class="w-full bg-white border border-emerald-300 rounded-lg p-2.5 text-xs font-bold text-slate-900 outline-none focus:border-emerald-600 shadow-2xs">
+                            <div class="flex gap-2">
+                                <label class="flex-1 bg-white hover:bg-emerald-100 border-2 border-emerald-400 text-emerald-900 text-center py-3 rounded-xl cursor-pointer text-xs font-black transition flex items-center justify-center gap-1.5 shadow-2xs">📸 Take Dealer Photo<input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelection(this, 6)"></label>
+                                <label class="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-800 text-center py-3 rounded-xl cursor-pointer text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs">🖼️ Multi Gallery<input type="file" accept="image/*" multiple class="hidden" onchange="handleFileSelection(this, 6)"></label>
+                            </div>
+                            <div id="previewBox_6" class="flex flex-wrap gap-2 mt-2 hidden bg-white p-2 rounded-xl border border-emerald-200"></div>
+                            <div class="flex items-center justify-between mt-1 bg-white rounded-xl px-3 py-1.5 border border-emerald-200 hidden" id="fileStatusContainer_6">
+                                <p id="fileStatusText_6" class="text-[10px] font-black text-emerald-800 py-1.5 hidden"></p>
+                                <button id="clearFilesBtn_6" onclick="clearQueuedFiles(6)" class="text-[10px] font-bold text-rose-600 hidden px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 hover:bg-rose-100">Clear Files</button>
+                            </div>
+                        </div>
+
+                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 block">2. Which Transport?</label>
+                        <select id="transportSelect" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-slate-900 outline-none mb-3 font-bold text-sm focus:border-blue-500 shadow-2xs" onchange="if(this.value==='Others'){document.getElementById('transportOther').classList.remove('hidden')}else{document.getElementById('transportOther').classList.add('hidden')}">
+                            <option value="" disabled selected>Select Transport Partner...</option>
+                            <option value="Hand Delivery (Counter Handover)">🏢 Hand Delivery (Counter Handover)</option>
+                            <option value="Aadhunik Courier">Aadhunik Courier</option>
+                            <option value="Ambika Courier">Ambika Courier</option>
+                            <option value="Local">Local</option>
+                            <option value="Delhivery">Delhivery</option>
+                            <option value="ACPL Courier">ACPL Courier</option>
+                            <option value="Blue Dart">Blue Dart</option>
+                            <option value="Tej Couriers">Tej Couriers</option>
+                            <option value="SV Logistics">SV Logistics</option>
+                            <option value="Shree Anjani">Shree Anjani</option>
+                            <option value="Others">Others (Type Below)</option>
+                        </select>
+                        <input type="text" id="transportOther" placeholder="Enter transport name..." class="hidden w-full bg-white border border-slate-300 rounded-xl p-3 text-slate-900 outline-none mb-4 font-bold text-sm shadow-2xs">
+                        <button onclick="submitStage(${stageNum})" id="submitBtn_${stageNum}" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-base">Allocate Logistics & Proceed</button>
+                    </div>`;
             } else if (stageNum === 2 || stageNum === 7) { 
                 let msgTemplate = (stageNum === 2 ? (window.appSettings && window.appSettings.waMsgStage3) : (isCod ? (window.appSettings && window.appSettings.waMsgStage7COD) : (window.appSettings && window.appSettings.waMsgStage7Prepaid))) || "Dear {{shop}}, update for order {{orderId}} ({{paymentMode}} - Rs. {{amount}}).";
                 let finalMsg = msgTemplate.replace(/{{shop}}/g, order.shopName).replace(/{{orderId}}/g, order.orderId).replace(/{{paymentMode}}/g, order.paymentMode).replace(/{{amount}}/g, order.totalValue);
@@ -2337,4 +2379,15 @@ window.submitStage10Payment = async function(orderId) {
         }
         if (statusLabel) statusLabel.classList.add('hidden');
     }
+};
+
+window.activateStage6DealerPickup = function() {
+    const rSel = document.getElementById('runnerSelect');
+    const tSel = document.getElementById('transportSelect');
+    const box = document.getElementById('dealerPickupBox');
+    const nameInput = document.getElementById('dealerPersonName');
+    if (rSel) rSel.value = 'Dealer Khud Aaya (Self Pickup)';
+    if (tSel) tSel.value = 'Hand Delivery (Counter Handover)';
+    if (box) box.classList.remove('hidden');
+    if (nameInput) nameInput.focus();
 };
