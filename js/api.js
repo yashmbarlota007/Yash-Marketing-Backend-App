@@ -596,7 +596,7 @@ async function submitStage(stageNum) {
             // 1. OPTIMISTIC STATE UPDATE (INSTANT ADVANCEMENT!)
             // ====================================================
             let proofUrls = (data.fileUrls && data.fileUrls.length > 0)
-                ? data.fileUrls.join(', ')
+                ? (payload.actionText ? `${data.fileUrls.join(', ')} || ${payload.actionText}` : data.fileUrls.join(', '))
                 : (payload.actionText || (payload.isWhatsAppOnly ? "[WhatsApp Communication Sent]" : "Completed"));
             let stageEntry = `${proofUrls} || TIME: ${Date.now()} || STAFF: ${currentUserName || 'Staff'}`;
             
