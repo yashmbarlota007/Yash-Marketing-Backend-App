@@ -426,6 +426,9 @@ function renderPipeline() {
     let displayOrders = [];
     if (activeStageFilter === 'completed') {
         displayOrders = completedOrders;
+    } else if (activeStageFilter === 9) {
+        // Step 10 (Payment Collection): orders that completed Step 9 and are not yet recorded as paid in Stage 10
+        displayOrders = filteredData.filter(o => Number(o.completedStages) === 9 && !localStorage.getItem('ym_stage10_paid_' + o.orderId));
     } else if (activeStageFilter !== null) {
         displayOrders = pendingOrders.filter(o => o.completedStages === activeStageFilter);
     } else {
@@ -787,6 +790,53 @@ function openModal(orderId) {
         }).catch(() => {});
     }
 
+    // 4. Logistics, Runner & Quick Contact Card (Synced with Delivered & Pay view)
+    let logTransport = order.transport || order.courier || "Pending Allocation";
+    let logRunner = order.runner || "Pending Runner";
+    if (order.stageUrls && order.stageUrls[5]) {
+        const cell6 = String(order.stageUrls[5]);
+        const rMatch = cell6.match(/Runner:\s*([^|]+)/i);
+        if (rMatch) logRunner = rMatch[1].trim();
+        const tMatch = cell6.match(/Transport:\s*([^||\n]+)/i);
+        if (tMatch) logTransport = tMatch[1].trim();
+    }
+    if (order.stageUrls && order.stageUrls[7]) {
+        const cell8 = String(order.stageUrls[7]);
+        const sMatch8 = cell8.match(/Dealer Self-Pickup:\s*([^||\n]+)/i);
+        if (sMatch8 && logRunner === "Pending Runner") logRunner = "Dealer Self-Pickup: " + sMatch8[1].trim();
+    }
+    let cleanModalPhone = order.phone ? String(order.phone).replace(/\D/g, '') : '';
+    let waModalPhone = cleanModalPhone.length === 10 ? '91' + cleanModalPhone : cleanModalPhone;
+
+    let logisticsCardHtml = `
+        <div class="mb-5 p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-2.5 text-xs">
+            <div class="grid grid-cols-2 gap-2.5">
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <span class="text-[9px] uppercase tracking-wider text-slate-400 font-black block">Courier / Transport:</span>
+                    <span class="font-extrabold text-blue-700 truncate block mt-0.5">🚚 ${logTransport}</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <span class="text-[9px] uppercase tracking-wider text-slate-400 font-black block">Staff / Runner:</span>
+                    <span class="font-extrabold text-purple-700 truncate block mt-0.5">👤 ${logRunner}</span>
+                </div>
+            </div>
+            <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[11px]">
+                <span class="font-mono font-bold text-slate-700">${order.phone ? '📞 ' + order.phone : 'No phone recorded'}</span>
+                ${order.phone ? `
+                    <div class="flex gap-2">
+                        <a href="tel:${order.phone}" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center gap-1 border border-slate-200 shadow-2xs transition">
+                            <span>📞</span> Call
+                        </a>
+                        <a href="https://api.whatsapp.com/send?phone=${waModalPhone}" target="_blank" class="px-3 py-1.5 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#128C7E] font-bold flex items-center gap-1 border border-[#25D366]/30 shadow-2xs transition">
+                            <span>💬</span> WhatsApp
+                        </a>
+                    </div>
+                ` : ''}
+            </div>
+        </div>
+    `;
+    container.innerHTML += logisticsCardHtml;
+
     let itemsHtml = `
         <div class="mb-6 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
             <h3 class="text-xs font-black text-slate-800 uppercase tracking-wider mb-3 flex items-center gap-2">
@@ -864,17 +914,50 @@ function openModal(orderId) {
     // Always allow staff to proceed: active stage is never locked by share requirement
     needsShare = false;
     
+    let stage10PaidData = null;
+    try {
+        const rawPaid = localStorage.getItem('ym_stage10_paid_' + order.orderId);
+        if (rawPaid) stage10PaidData = JSON.parse(rawPaid);
+    } catch(e) {}
+    const effectiveCompletedStages = (Number(order.completedStages) >= 9 && stage10PaidData) ? 10 : Number(order.completedStages || 0);
+
     for (let i = 0; i < STAGE_NAMES.length; i++) { 
         const stageNum = i + 1; 
-        const isCompleted = i < order.completedStages; 
-        const isActive = i === order.completedStages; 
-        const isLocked = i > order.completedStages;
+        const isCompleted = i < effectiveCompletedStages; 
+        const isActive = i === effectiveCompletedStages; 
+        const isLocked = i > effectiveCompletedStages;
         let displayStageName = STAGE_NAMES[i]; 
         
         if (stageNum === 7) displayStageName = isCod ? "Call 2 (Out-for-delivery)" : "WhatsApp 2 (Out-for-delivery)";
         
         let uiHtml = '';
         
+        if (isCompleted && stageNum === 10 && stage10PaidData) {
+            const pTime = stage10PaidData.timestamp ? new Date(stage10PaidData.timestamp).toLocaleString('en-IN') : 'Recorded';
+            uiHtml = `
+                <div class="bg-white border border-emerald-200 rounded-2xl p-4 hover:border-emerald-300 transition shadow-xs">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-emerald-700 text-sm font-black block mb-1.5">10. ${displayStageName}</span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold border border-emerald-200">📅 ${pTime}</span>
+                                <span class="text-[10px] bg-blue-50 text-blue-800 px-2 py-0.5 rounded font-bold border border-blue-200">👤 By: ${stage10PaidData.staff || 'Staff'}</span>
+                            </div>
+                        </div>
+                        <span class="bg-emerald-100 text-emerald-800 font-black text-[10px] px-2.5 py-1 rounded-full uppercase tracking-wider shrink-0 ml-2">✔ PAID</span>
+                    </div>
+                    <div class="mt-3 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 text-xs space-y-1">
+                        <div class="flex justify-between font-bold text-slate-800">
+                            <span>Payment Mode: <span class="text-blue-700">${stage10PaidData.mode || 'Cash'}</span></span>
+                            <span class="text-emerald-700 font-black">₹${Number(stage10PaidData.amount || 0).toLocaleString('en-IN')}</span>
+                        </div>
+                        ${stage10PaidData.ref ? `<p class="text-[11px] text-slate-600 font-medium">Ref / UTR: ${stage10PaidData.ref}</p>` : ''}
+                    </div>
+                </div>
+            `;
+            stagesListHtml += uiHtml;
+            continue;
+        }
         if (isCompleted) {
             let cellData = order.stageUrls ? order.stageUrls[i] : ""; 
             let timestampDisplay = "", timeTakenDisplay = "", thisEpoch = null; 
@@ -1097,8 +1180,79 @@ function openModal(orderId) {
                 if (stageNum === 9) { 
                     inputHtml += `<div class="mt-4"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Customer Rating</label><input type="number" id="ratingInput" min="1" max="5" placeholder="Enter Score (1-5)" class="w-full bg-slate-50 border border-slate-300 focus:border-blue-500 rounded-xl p-3 text-slate-900 outline-none font-black text-xl text-center shadow-inner"></div>`;
                 }
-                
-                inputHtml += `<button id="submitBtn_${stageNum}" onclick="submitStage(${stageNum})" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-base">Execute & Proceed</button>`;
+
+                if (stageNum === 10) {
+                    inputHtml = `
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl mt-3 space-y-4">
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                                <div>
+                                    <h4 class="text-sm font-black text-slate-900 flex items-center gap-1.5"><span>💳</span> Record Dealer Payment</h4>
+                                    <p class="text-[10px] text-slate-500 font-medium">Capture Cash / Online Payment with Photo Proof</p>
+                                </div>
+                                <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">Payment Voucher</span>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">1. Payment Mode *</label>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <label class="flex items-center gap-2.5 p-3 rounded-xl border-2 cursor-pointer bg-white border-slate-200 has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50/60 shadow-2xs">
+                                        <input type="radio" name="stage10PayMode" value="Cash" checked onchange="window.onStage10PayModeChange && window.onStage10PayModeChange()" class="accent-amber-600 w-4 h-4">
+                                        <div>
+                                            <div class="text-xs font-black text-slate-900">💵 CASH</div>
+                                            <div class="text-[9px] text-slate-500">Physical Handover</div>
+                                        </div>
+                                    </label>
+                                    <label class="flex items-center gap-2.5 p-3 rounded-xl border-2 cursor-pointer bg-white border-slate-200 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/60 shadow-2xs">
+                                        <input type="radio" name="stage10PayMode" value="Online" onchange="window.onStage10PayModeChange && window.onStage10PayModeChange()" class="accent-blue-600 w-4 h-4">
+                                        <div>
+                                            <div class="text-xs font-black text-slate-900">📱 ONLINE (UPI)</div>
+                                            <div class="text-[9px] text-slate-500">GPay, PhonePe, Bank</div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div id="stage10OnlineProviders" class="hidden p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
+                                <span class="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Select UPI / Bank:</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" onclick="window.setStage10Provider('PhonePe')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 border border-slate-300 text-slate-700 hover:border-blue-500">PhonePe</button>
+                                    <button type="button" onclick="window.setStage10Provider('Google Pay')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 border border-slate-300 text-slate-700 hover:border-blue-500">Google Pay</button>
+                                    <button type="button" onclick="window.setStage10Provider('Paytm')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 border border-slate-300 text-slate-700 hover:border-blue-500">Paytm</button>
+                                    <button type="button" onclick="window.setStage10Provider('Bank Transfer')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-50 border border-slate-300 text-slate-700 hover:border-blue-500">Bank / NEFT</button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">2. Amount Received (₹) *</label>
+                                <input type="number" id="stage10Amount" value="${order.totalValue || ''}" min="1" step="any" placeholder="Enter collected amount..." class="w-full bg-white border border-slate-300 rounded-xl p-3 text-sm font-black text-slate-900 outline-none focus:border-blue-600 shadow-2xs">
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">3. UTR / Transaction No / Remarks</label>
+                                <input type="text" id="stage10Ref" placeholder="e.g. UTR 428919293 or Cash Handed by Ramesh" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-medium text-slate-900 outline-none focus:border-blue-600">
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">4. Upload Payment Proof Photo *</label>
+                                <div class="flex gap-2 w-full">
+                                    <label class="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-blue-500 text-slate-800 text-center py-3 rounded-xl cursor-pointer text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5">📸 Live Camera<input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelection(this, 10)"></label>
+                                    <label class="flex-1 bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-blue-500 text-slate-800 text-center py-3 rounded-xl cursor-pointer text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5">🖼️ Multi Gallery<input type="file" accept="image/*" multiple class="hidden" onchange="handleFileSelection(this, 10)"></label>
+                                </div>
+                                <div id="previewBox_10" class="flex flex-wrap gap-2 mt-3 hidden bg-white p-2 rounded-xl border border-slate-200"></div>
+                                <div class="flex items-center justify-between mt-2 bg-emerald-50 rounded-xl px-3 py-1.5 border border-emerald-200 hidden" id="fileStatusContainer_10">
+                                    <p id="fileStatusText_10" class="text-[10px] font-black text-emerald-800 py-2 hidden"></p>
+                                    <button id="clearFilesBtn_10" onclick="clearQueuedFiles(10)" class="text-[10px] font-bold text-rose-600 hidden px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 hover:bg-rose-100">Clear Files</button>
+                                </div>
+                            </div>
+
+                            <button id="submitBtn_10" onclick="submitStage10Payment('${order.orderId}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-sm flex items-center justify-center gap-2">
+                                <span>☁️</span> Submit Payment & Complete Step 10
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    inputHtml += `<button id="submitBtn_${stageNum}" onclick="submitStage(${stageNum})" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-base">Execute & Proceed</button>`;
+                }
             }
             
             // Active stage is ALWAYS interactive and never blocked
@@ -1106,12 +1260,12 @@ function openModal(orderId) {
         }
         stagesListHtml += uiHtml;
     }
-    if (order.completedStages >= STAGE_NAMES.length) {
+    if (effectiveCompletedStages >= STAGE_NAMES.length) {
         stagesListHtml += `
             <div class="mt-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-300 text-center shadow-xs">
                 <div class="w-10 h-10 mx-auto rounded-full bg-emerald-600 text-white flex items-center justify-center text-lg mb-2 shadow-xs">✓</div>
-                <h4 class="text-sm font-black text-emerald-950">All 9 Stages Complete (9/9)</h4>
-                <p class="text-xs text-emerald-800 mt-1 font-semibold">Order is fully processed, invoiced, dispatched, delivered, and verified with customer rating!</p>
+                <h4 class="text-sm font-black text-emerald-950">All 10 Stages Complete (10/10)</h4>
+                <p class="text-xs text-emerald-800 mt-1 font-semibold">Order is fully processed, invoiced, dispatched, delivered, rated, and payment collected!</p>
             </div>
         `;
     }
@@ -2041,5 +2195,146 @@ window.selectStage8Handover = function(mode) {
         btnStaff.className = "py-2.5 px-3 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-700 font-black text-xs flex items-center justify-center gap-1 shadow-2xs";
         btnDealer.className = "py-2.5 px-3 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs flex items-center justify-center gap-1";
         if (dealerBox) dealerBox.classList.add('hidden');
+    }
+};
+
+// ==========================================
+// STEP 10: PAYMENT COLLECTION HANDLERS
+// ==========================================
+window.onStage10PayModeChange = function() {
+    const modeEl = document.querySelector('input[name="stage10PayMode"]:checked');
+    const providersRow = document.getElementById('stage10OnlineProviders');
+    if (providersRow) {
+        if (modeEl && modeEl.value === 'Online') {
+            providersRow.classList.remove('hidden');
+        } else {
+            providersRow.classList.add('hidden');
+        }
+    }
+};
+
+window.setStage10Provider = function(provider) {
+    const refInput = document.getElementById('stage10Ref');
+    if (refInput) {
+        const cur = refInput.value.trim();
+        refInput.value = cur ? provider + ' - ' + cur : provider + ' ';
+        refInput.focus();
+    }
+};
+
+window.submitStage10Payment = async function(orderId) {
+    const order = (window.appData && window.appData.orders && window.appData.orders[orderId]) || currentActiveOrder;
+    if (!order) {
+        alert("Order data not found.");
+        return;
+    }
+
+    const modeEl = document.querySelector('input[name="stage10PayMode"]:checked');
+    const mode = modeEl ? modeEl.value : 'Cash';
+    const amount = Number(document.getElementById('stage10Amount')?.value || 0);
+    const ref = (document.getElementById('stage10Ref')?.value || '').trim();
+    const btn = document.getElementById('submitBtn_10');
+    const statusLabel = document.getElementById('status_10');
+
+    if (!amount || amount <= 0) {
+        alert("Kripya sahi Amount (₹) darj karein!");
+        return;
+    }
+
+    if (!queuedFiles || queuedFiles.length === 0) {
+        alert("Payment Proof Photo (Screenshot ya Cash bundle photo) upload karna zaroori hai!");
+        return;
+    }
+
+    if (btn && btn.disabled) return;
+
+    try {
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '⏳ Uploading Proof & Recording Payment...';
+            btn.classList.add('opacity-70', 'cursor-not-allowed');
+        }
+        if (statusLabel) {
+            statusLabel.innerText = "⏳ Processing Payment Proof...";
+            statusLabel.className = "text-[10px] font-black tracking-widest mt-3 text-blue-600 block animate-pulse text-center uppercase";
+            statusLabel.classList.remove('hidden');
+        }
+
+        const convertFile = async (f) => {
+            if (f && f.base64 && f.base64.length > 50) {
+                return { name: f.name || "payment_proof.jpg", mimeType: f.mimeType || "image/jpeg", base64: f.base64 };
+            }
+            if (f.type && (f.type.startsWith('image/') || f.name.match(/\.(jpe?g|png|webp|heic)$/i)) && typeof compressImage === 'function') {
+                return await compressImage(f);
+            }
+            return typeof getBase64 === 'function' ? await getBase64(f) : { name: f.name || "payment_proof.jpg", mimeType: f.type || 'image/jpeg', base64: '' };
+        };
+
+        const converted = await Promise.all(queuedFiles.map(convertFile));
+        const validFiles = converted.filter(f => f && f.base64 && f.base64.length > 50);
+        if (validFiles.length === 0) {
+            throw new Error("Payment proof image empty thi. Kripya dubara photo select karein.");
+        }
+
+        const payload = {
+            action: 'recordPayment',
+            orderId: order.orderId,
+            shopName: order.shopName || 'Dealer',
+            amount: amount,
+            mode: mode,
+            ref: ref,
+            staffName: currentUserName || 'Staff',
+            files: validFiles
+        };
+
+        await gasRequest(payload);
+
+        const paymentRecord = {
+            id: 'PAY-' + Date.now(),
+            orderId: order.orderId,
+            shopName: order.shopName || 'Dealer',
+            phone: order.phone || '',
+            mode: mode,
+            amount: amount,
+            ref: ref,
+            staff: currentUserName || 'Staff',
+            timestamp: new Date().toISOString()
+        };
+
+        try {
+            localStorage.setItem('ym_stage10_paid_' + order.orderId, JSON.stringify(paymentRecord));
+            const existingList = JSON.parse(localStorage.getItem('ym_collected_payments') || '[]');
+            existingList.unshift(paymentRecord);
+            localStorage.setItem('ym_collected_payments', JSON.stringify(existingList.slice(0, 100)));
+        } catch(storageErr) {}
+
+        queuedFiles = [];
+        if (typeof showNotification === 'function') {
+            showNotification("STEP 10 COMPLETE", `Payment ₹${amount} recorded for ${order.orderId}!`);
+        }
+
+        if (typeof openModal === 'function') {
+            openModal(order.orderId);
+        }
+
+        setTimeout(() => {
+            if (confirm("Payment Recorded! Kya aap Dealer ko WhatsApp payment receipt bhejna chahte hain?")) {
+                const cleanPhone = String(order.phone || '').replace(/[^0-9]/g, '');
+                const num = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
+                const msg = '*PAYMENT RECEIPT - YASH MARKETING*\n\n*Dealer:* ' + (order.shopName || 'Dealer') + '\n*Order ID:* ' + order.orderId + '\n*Amount Received:* ₹' + amount + '\n*Payment Mode:* ' + mode + (ref ? '\n*Ref / UTR:* ' + ref : '') + '\n*Collected By:* ' + (currentUserName || 'Staff') + '\n*Date & Time:* ' + new Date().toLocaleString() + '\n\n_Dhanyawad! Payment successfully recorded in Yash Marketing OS._';
+                const targetUrl = num ? 'https://api.whatsapp.com/send?phone=' + num + '&text=' + encodeURIComponent(msg) : 'https://api.whatsapp.com/send?text=' + encodeURIComponent(msg);
+                window.open(targetUrl, '_blank');
+            }
+        }, 300);
+
+    } catch (err) {
+        console.error("Step 10 Payment Error:", err);
+        alert("Payment Submit Notice: " + (err.message || "Network error. Please retry."));
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<span>☁️</span> Submit Payment & Complete Step 10';
+            btn.classList.remove('opacity-70', 'cursor-not-allowed');
+        }
+        if (statusLabel) statusLabel.classList.add('hidden');
     }
 };
