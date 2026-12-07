@@ -4,7 +4,7 @@
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyXHJaFTSkjwu6C8ze4czs2Q42NQsgzjW814j8OLA7ztMXTW-nqmh2gkpjebmdSW4YJjA/exec";
 
-// 9 Complete Operational Stages for Yash Marketing Order Pipeline
+// 10 Complete Operational Stages for Yash Marketing Order Pipeline
 const STAGE_NAMES = [
     "Balance Check", 
     "WhatsApp 1 (Confirmation)", 
@@ -14,7 +14,8 @@ const STAGE_NAMES = [
     "Logistics Allocation", 
     "Delivery Comms (Call/WA)", 
     "Delivered", 
-    "Final Call (Rating)"
+    "Final Call (Rating)",
+    "Payment Collection"
 ];
 
 // Global Application Data Store
