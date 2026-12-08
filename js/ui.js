@@ -1748,7 +1748,7 @@ function renderTvOrderCards(pendingOrders) {
         grid.innerHTML = `
             <div class="col-span-full py-16 text-center">
                 <div class="w-20 h-20 mx-auto rounded-3xl bg-emerald-950/60 border border-emerald-500/40 flex items-center justify-center text-4xl mb-4 shadow-[0_0_30px_rgba(16,185,129,0.3)]">
-                    âœ“
+                    ✓
                 </div>
                 <h3 class="text-2xl font-black text-white">All Orders Cleared & Ready!</h3>
                 <p class="text-slate-400 text-sm mt-2 font-mono">Abhi koi pending order nahi hai. Naya order aate hi yahan live highlight hoga aur alarm bajega.</p>
@@ -1848,15 +1848,15 @@ function renderTvOrderCards(pendingOrders) {
 
         const highlightBadge = isBrandNew
             ? `<div class="bg-gradient-to-r from-red-600 via-amber-500 to-yellow-400 text-white text-xs px-3 py-1 rounded-full font-black uppercase tracking-wider animate-bounce shadow-[0_0_20px_#f59e0b] flex items-center gap-1.5 shrink-0">
-                 <span>ðŸš¨</span> NAYAA ORDER
+                 <span>🚨</span> NAYAA ORDER
                </div>`
             : (stageNum >= 5 
                 ? `<div class="bg-sky-950/80 text-sky-300 border border-sky-500/50 text-[10px] px-2.5 py-1 rounded-full font-black uppercase tracking-wider shrink-0 flex items-center gap-1">
-                     <span>ðŸ“¦</span> DISPATCHED
+                     <span>📦</span> DISPATCHED
                    </div>`
                 : (stageNum >= 2 
                     ? `<div class="bg-purple-950/80 text-purple-300 border border-purple-500/50 text-[10px] px-2.5 py-1 rounded-full font-black uppercase tracking-wider shrink-0 flex items-center gap-1">
-                         <span>âš™ï¸</span> PROCESS ME
+                         <span>⚙️</span> PROCESS ME
                        </div>`
                     : `<div class="bg-amber-950/80 text-amber-300 border border-amber-500/50 text-[10px] px-2.5 py-1 rounded-full font-black uppercase tracking-wider shrink-0 flex items-center gap-1">
                          <span>â³</span> PENDING
@@ -1894,14 +1894,14 @@ function renderTvOrderCards(pendingOrders) {
                             ${o.shopName || 'Dealer Shop'}
                         </div>
                         <div class="text-xs text-slate-400 font-medium flex items-center justify-between mt-1">
-                            <span>ðŸ“ž ${o.phone || 'No Phone'}</span>
+                            <span>📞 ${o.phone || 'No Phone'}</span>
                             <span class="text-xs font-black uppercase text-purple-400">${o.paymentMode || 'COD'}</span>
                         </div>
                     </div>
 
                     ${dealerComment ? `
                     <div class="mt-2.5 p-2.5 bg-amber-950/40 border border-amber-500/40 rounded-xl text-amber-300 text-xs font-semibold flex items-start gap-2 shadow-sm">
-                        <span class="text-base leading-none shrink-0">ðŸ’¬</span>
+                        <span class="text-base leading-none shrink-0">💬</span>
                         <div class="overflow-hidden">
                             <span class="text-amber-400 uppercase text-[9px] font-black tracking-wider block">Dealer Comment:</span>
                             <span class="text-amber-100 font-medium break-words leading-tight whitespace-pre-line">${dealerComment}</span>
@@ -1914,7 +1914,7 @@ function renderTvOrderCards(pendingOrders) {
                         <div class="flex items-center justify-between text-xs flex-wrap gap-2 pb-2 border-b border-slate-800/80">
                             <div class="flex items-center gap-1.5">
                                 <span class="text-indigo-400 font-bold text-xs flex items-center gap-1">
-                                    <span>ðŸ•’</span> Order Time:
+                                    <span>🕒</span> Order Time:
                                 </span>
                                 <span class="text-white font-mono font-black text-xs bg-indigo-950/90 border border-indigo-500/40 px-2.5 py-0.5 rounded-lg shadow-sm">
                                     ${formattedTime}
@@ -1922,7 +1922,7 @@ function renderTvOrderCards(pendingOrders) {
                             </div>
                             <div class="flex items-center gap-1.5">
                                 <span class="text-amber-400 font-bold text-xs flex items-center gap-1">
-                                    <span>â±ï¸</span> Kitna Time Hua:
+                                    <span>⏱️</span> Kitna Time Hua:
                                 </span>
                                 <span class="text-amber-300 font-mono font-black text-xs bg-amber-950/90 border border-amber-500/40 px-2.5 py-0.5 rounded-lg shadow-sm">
                                     ${timeAgoText}
@@ -1973,7 +1973,7 @@ function renderTvOrderCards(pendingOrders) {
                         <div class="text-right">
                             <div class="text-[10px] font-mono text-slate-400 font-bold">Total Qty: <span class="text-indigo-300 font-black">${totalOrderQty} Pcs</span></div>
                             <span class="text-lg md:text-xl font-black text-emerald-400 font-mono">
-                                â‚¹${totalVal.toLocaleString('en-IN')}
+                                ₹${totalVal.toLocaleString('en-IN')}
                             </span>
                         </div>
                     </div>
