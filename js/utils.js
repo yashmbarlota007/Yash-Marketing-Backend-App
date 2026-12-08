@@ -1,4 +1,4 @@
-﻿﻿﻿﻿// js/utils.js
+// js/utils.js
 
 function updateTatTimers() {
     document.querySelectorAll('.tat-timer').forEach(el => {
@@ -1122,7 +1122,7 @@ function getOrderTvSlaInfo(order) {
             elapsedMinutes: elapsedMinutes,
             remainingMinutes: remainingMinutes,
             status: 'warning',
-            label: 'âš ï¸ 1 Hr Target: ' + remainingMinutes + 'm left',
+            label: '⚠️ 1 Hr Target: ' + remainingMinutes + 'm left',
             timeText: remainingMinutes + 'm left (Pending > ' + elapsedMinutes + 'm!)',
             badgeClass: 'bg-amber-950/90 text-amber-300 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.5)] animate-pulse',
             sideBadgeClass: 'bg-amber-950/90 text-amber-300 border-amber-400 animate-pulse',
@@ -1141,7 +1141,7 @@ function getOrderTvSlaInfo(order) {
             elapsedMinutes: elapsedMinutes,
             remainingMinutes: remainingMinutes,
             status: 'breached',
-            label: 'ðŸš¨ Overdue (+' + overdueMins + 'm)',
+            label: '🚨 Overdue (+' + overdueMins + 'm)',
             timeText: 'OVERDUE by ' + overdueMins + 'm (1 Hr Target Breached!)',
             badgeClass: 'bg-red-950/90 text-red-200 border-2 border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.8)] animate-bounce',
             sideBadgeClass: 'bg-red-950/90 text-red-200 border-2 border-red-500 animate-bounce',
@@ -1291,7 +1291,7 @@ function showPendingOrderAlertBanner(orders, reason) {
     if (!Array.isArray(orders) || orders.length === 0) return;
 
     banner.className = "fixed top-5 left-1/2 -translate-x-1/2 z-[300] max-w-xl w-[90%] bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 p-1 rounded-2xl shadow-[0_0_50px_rgba(245,158,11,0.9)] animate-pulse pointer-events-auto";
-    bannerText.innerText = 'âš ï¸ PENDING ORDER ALERT! (' + orders.length + ' Order)';
+    bannerText.innerText = '⚠️ PENDING ORDER ALERT! (' + orders.length + ' Order)';
     const ids = orders.map(o => o.orderId).slice(0, 3).join(', ');
     bannerSub.innerText = (reason || 'Orders pending > 30 mins!') + ' (IDs: ' + ids + ')';
 
