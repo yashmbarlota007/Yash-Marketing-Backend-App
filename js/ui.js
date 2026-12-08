@@ -1,3 +1,21 @@
+// Shared helper to filter out metadata/discount/note rows from physical product items
+function getPhysicalOrderItems(items) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    const physical = items.filter(it => {
+        if (!it) return false;
+        const n = String(it.name || it.productName || '').trim();
+        if (!n) return false;
+        if (n.match(/(?:DEALER NOTE|DEALER COMMENT|REMARK|NOTE|Discount|APPLIED:|Rewards Unlocked|FREE ITEM|SCHEME OFFER|SCHEME PRODUCTS|NO EXTRA DISCOUNT|0% Extra Disc|ℹ️\s*PAYMENT:|PAYMENT:\s*No Discount)/i)) {
+            return false;
+        }
+        if (/^(?:ℹ️|💬|⚠️)/.test(n) && Number(it.unitPrice || 0) === 0 && Number(it.totalValue || 0) === 0) {
+            return false;
+        }
+        return true;
+    });
+    return physical.length > 0 ? physical : items;
+}
+
 ﻿﻿﻿﻿if (typeof getOrderRelativeDateBadge !== 'function') {
     window.getOrderRelativeDateBadge = function(d) {
         return {
@@ -484,7 +502,7 @@ function renderPipeline() {
         let exactDateStr = formatExactDate(order.date);
         let timeData = getTimeAgoUI(order.date);
         let dateBadge = getOrderRelativeDateBadge(order.date);
-        let orderItemsCount = order.items.reduce((sum, item) => sum + parseInt(item.qty || 1), 0);
+        let orderItemsCount = getPhysicalOrderItems(order.items).reduce((sum, item) => sum + (parseInt(item.qty || item.quantity || 1, 10) || 1), 0);
         let cardComment = getOrderDealerComment(order);
         let commentBadge = cardComment ? `<div class="mt-2.5 bg-amber-50/90 border border-amber-200 rounded-xl p-2.5 text-xs font-semibold text-amber-900 flex items-start gap-2 shadow-2xs"><span class="shrink-0 text-base leading-none">💬</span> <span class="leading-tight break-words whitespace-pre-line"><b class="text-amber-800 uppercase text-[9px] tracking-wider block mb-0.5 font-bold">Dealer Comment:</b> ${cardComment}</span></div>` : "";
         
@@ -1671,13 +1689,7 @@ function formatTvItemsHtml(order) {
         return '<div class="text-[11px] text-slate-400 italic py-1">Order details in mainframe...</div>';
     }
 
-    // Filter out dealer comment and scheme notes from physical product lines
-    const physicalItems = rawItems.filter(it => {
-        const n = (it.name || it.productName || '').trim();
-        return !n.match(/(?:DEALER NOTE|DEALER COMMENT|REMARK|NOTE|Discount|APPLIED:|Rewards Unlocked|FREE ITEM|SCHEME OFFER|SCHEME PRODUCTS|NO EXTRA DISCOUNT|0% Extra Disc)/i);
-    });
-
-    const displayItems = physicalItems.length > 0 ? physicalItems : rawItems;
+    const displayItems = getPhysicalOrderItems(rawItems);
 
     return displayItems.map((it, idx) => {
         const enriched = (typeof resolveProductDetails === 'function') ? resolveProductDetails(it) : it;
@@ -1791,7 +1803,7 @@ function renderTvOrderCards(pendingOrders) {
         const dealerComment = getOrderDealerComment(o);
         const dateBadge = getOrderRelativeDateBadge(o.date);
 
-        const rawItems = o.items || [];
+        const rawItems = getPhysicalOrderItems(o.items || []);
         const totalOrderQty = rawItems.reduce((acc, it) => {
             const q = parseInt(it.qty || it.quantity || 1, 10);
             return acc + (isNaN(q) || q <= 0 ? 1 : q);
