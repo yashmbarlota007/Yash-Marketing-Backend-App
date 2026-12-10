@@ -1,3 +1,13 @@
+// Helper to format clean tel: dial number (handles 10-digit Indian numbers & +91)
+function formatDialPhone(rawPhone) {
+    if (!rawPhone) return '';
+    const digits = String(rawPhone).replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.length === 10) return '+91' + digits;
+    if (digits.length === 12 && digits.startsWith('91')) return '+' + digits;
+    return digits;
+}
+
 // Shared helper to filter out metadata/discount/note rows from physical product items
 function getPhysicalOrderItems(items) {
     if (!Array.isArray(items) || items.length === 0) return [];
@@ -702,6 +712,17 @@ function openModal(orderId) {
     payBadge.className = isCod ? `text-[10px] px-2 py-1 rounded font-black tracking-widest uppercase border bg-orange-50 text-orange-700 border-orange-200` : isUpi ? `text-[10px] px-2 py-1 rounded font-black tracking-widest uppercase border bg-purple-50 text-purple-800 border-purple-300` : `text-[10px] px-2 py-1 rounded font-black tracking-widest uppercase border bg-emerald-50 text-emerald-700 border-emerald-200`;
     
     document.getElementById('modalTotalValue').innerText = `Amount: ₹${order.totalValue || '0'}`;
+    const headerCallBtn = document.getElementById('modalDirectCallBtn');
+    const dialNumberGlobal = formatDialPhone(order.phone);
+    if (headerCallBtn) {
+        if (dialNumberGlobal) {
+            headerCallBtn.href = 'tel:' + dialNumberGlobal;
+            headerCallBtn.innerHTML = `<span>📞</span> Call (${order.phone})`;
+            headerCallBtn.classList.remove('hidden');
+        } else {
+            headerCallBtn.classList.add('hidden');
+        }
+    }
     
         const container = document.getElementById('stagesContainer'); 
     container.innerHTML = '';
@@ -839,7 +860,7 @@ function openModal(orderId) {
                 <span class="font-mono font-bold text-slate-700">${order.phone ? '📞 ' + order.phone : 'No phone recorded'}</span>
                 ${order.phone ? `
                     <div class="flex gap-2">
-                        <a href="tel:${order.phone}" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center gap-1 border border-slate-200 shadow-2xs transition">
+                        <a href="tel:${dialNumberGlobal || order.phone}" target="_top" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center gap-1 shadow-2xs transition active:scale-95">
                             <span>📞</span> Call
                         </a>
                         <a href="https://api.whatsapp.com/send?phone=${waModalPhone}" target="_blank" class="px-3 py-1.5 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#128C7E] font-bold flex items-center gap-1 border border-[#25D366]/30 shadow-2xs transition">
@@ -1147,7 +1168,10 @@ function openModal(orderId) {
                     ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(finalMsg)}` 
                     : `https://api.whatsapp.com/send?text=${encodeURIComponent(finalMsg)}`;
 
-                inputHtml += `<div class="mt-4 mb-4"><p class="text-[10px] text-slate-400 mb-2 uppercase tracking-widest">Step 1: Communication</p><a href="${waUrl}" target="_blank" class="w-full bg-[#25D366] hover:bg-[#128C7E] text-white font-black py-3 rounded-xl flex justify-center items-center gap-2 shadow-lg transition-all active:scale-95 mb-3">Send WhatsApp Message</a><label class="flex items-center gap-3 cursor-pointer bg-pink-500/10 border border-pink-500/30 p-3 rounded-xl hover:bg-pink-500/20 transition-colors"><input type="checkbox" id="noResponse_${stageNum}" class="w-5 h-5 rounded border-slate-600 bg-slate-800 text-pink-500 cursor-pointer shrink-0"><span class="text-[11px] text-pink-400 font-black uppercase tracking-widest text-wrap-custom">Dealer Didn't Respond / Ignore</span></label></div>`;
+                const directCallBtnHtml = dialNumberGlobal
+                    ? `<a href="tel:${dialNumberGlobal}" target="_top" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl flex justify-center items-center gap-2 shadow-md transition-all active:scale-95 mb-3 text-sm"><span>📞</span> Direct Call Dealer (${order.phone})</a>`
+                    : '';
+                inputHtml += `<div class="mt-4 mb-4"><p class="text-[10px] text-slate-400 mb-2 uppercase tracking-widest">Step 1: Communication</p>${directCallBtnHtml}<a href="${waUrl}" target="_blank" class="w-full bg-[#25D366] hover:bg-[#128C7E] text-white font-black py-3 rounded-xl flex justify-center items-center gap-2 shadow-lg transition-all active:scale-95 mb-3">Send WhatsApp Message</a><label class="flex items-center gap-3 cursor-pointer bg-pink-500/10 border border-pink-500/30 p-3 rounded-xl hover:bg-pink-500/20 transition-colors"><input type="checkbox" id="noResponse_${stageNum}" class="w-5 h-5 rounded border-slate-600 bg-slate-800 text-pink-500 cursor-pointer shrink-0"><span class="text-[11px] text-pink-400 font-black uppercase tracking-widest text-wrap-custom">Dealer Didn't Respond / Ignore</span></label></div>`;
                 
                 if (stageNum === 7 && isCod) { 
                     inputHtml += `<div class="bg-indigo-900/20 p-3 rounded-xl border border-indigo-500/30 mb-4"><p class="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2 mb-2"><span class="text-indigo-400">🎤</span> Upload Call Recording (Mandatory for COD)</p><input type="file" accept="audio/*" class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:font-black file:bg-indigo-600 file:text-white bg-[#0B1121] p-1.5 rounded-xl border border-slate-700 cursor-pointer" onchange="handleFileSelection(this, ${stageNum})"><div id="previewBox_${stageNum}" class="flex flex-wrap gap-2 mt-3 hidden bg-slate-50 p-2 rounded-xl border border-slate-200"></div><div class="flex items-center justify-between mt-2 bg-emerald-50 rounded-xl px-3 py-1.5 border border-emerald-200 hidden" id="fileStatusContainer_${stageNum}"><p id="fileStatusText_${stageNum}" class="text-[10px] font-black text-emerald-800 py-2 hidden"></p><button id="clearFilesBtn_${stageNum}" onclick="clearQueuedFiles(${stageNum})" class="text-[10px] font-bold text-rose-600 hidden px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 hover:bg-rose-100">Clear</button></div></div>`;
@@ -1172,7 +1196,10 @@ function openModal(orderId) {
                 }
 
                 if (stageNum === 9) { 
-                    inputHtml += `<p class="text-[10px] font-black text-slate-500 mt-4 mb-2 uppercase tracking-widest flex items-center gap-2"><span class="text-blue-600">🎤</span> Record Audio / Call (Optional)</p><input type="file" accept="audio/*" class="w-full text-xs text-slate-700 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:font-black file:bg-blue-600 file:text-white bg-slate-50 p-2 rounded-xl border border-slate-200 cursor-pointer" onchange="handleFileSelection(this, ${stageNum})">`;
+                    if (dialNumberGlobal) {
+                        inputHtml += `<a href="tel:${dialNumberGlobal}" target="_top" class="w-full mt-2 mb-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-base flex items-center justify-center gap-2"><span>📞</span> Direct Call Dealer (${order.phone})</a>`;
+                    }
+                    inputHtml += `<p class="text-[10px] font-black text-slate-500 mt-3 mb-2 uppercase tracking-widest flex items-center gap-2"><span class="text-blue-600">🎤</span> Record Audio / Call (Optional)</p><input type="file" accept="audio/*" class="w-full text-xs text-slate-700 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:font-black file:bg-blue-600 file:text-white bg-slate-50 p-2 rounded-xl border border-slate-200 cursor-pointer" onchange="handleFileSelection(this, ${stageNum})">`;
                 } else {
                     if (stageNum === 8) {
                         inputHtml += `
