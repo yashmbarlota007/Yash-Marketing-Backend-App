@@ -1,3 +1,77 @@
+// Helper to identify pending Short / Split backorders
+function isShortBackorderOrder(o) {
+    if (!o || o.isFullyCompleted) return false;
+    const id = String(o.orderId || '').toUpperCase();
+    const rem = String(o.remarks || o.comment || '').toUpperCase();
+    return id.includes('-SPLIT') || rem.includes('SPLIT');
+}
+
+function buildBackorderSummaryHtml(shortOrders) {
+    if (!shortOrders || shortOrders.length === 0) return '';
+    let totalBlockedVal = 0;
+    let totalShortPcs = 0;
+    const itemMap = {};
+
+    shortOrders.forEach(o => {
+        totalBlockedVal += Number(o.totalValue || 0);
+        const items = getPhysicalOrderItems(o.items || []);
+        items.forEach(it => {
+            const qty = parseInt(it.qty || it.quantity || 1, 10) || 1;
+            totalShortPcs += qty;
+            const key = String(it.name || it.productName || 'Unknown Item').trim();
+            if (!itemMap[key]) {
+                itemMap[key] = { name: key, totalQty: 0, dealers: [] };
+            }
+            itemMap[key].totalQty += qty;
+            itemMap[key].dealers.push({
+                orderId: o.orderId,
+                shopName: o.shopName || 'Dealer',
+                qty: qty
+            });
+        });
+    });
+
+    const itemList = Object.values(itemMap).sort((a, b) => b.totalQty - a.totalQty);
+    const itemsHtml = itemList.map(entry => {
+        const dealerChips = entry.dealers.map(d => `
+            <button onclick="openModal('${d.orderId}')" class="inline-flex items-center gap-1 bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-bold px-2.5 py-1 rounded-lg shadow-2xs transition">
+                <span>${d.shopName}</span>
+                <span class="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded">${d.qty} pcs</span>
+            </button>
+        `).join('');
+        return `
+            <div class="bg-white border border-amber-200 rounded-xl p-3 flex flex-col gap-2 shadow-2xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-black text-slate-900">${entry.name}</span>
+                    <span class="bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-black px-2.5 py-0.5 rounded-full shrink-0">Total Short: ${entry.totalQty} Pcs</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">${dealerChips}</div>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <div id="backorderSummaryPanel" class="col-span-full bg-amber-50/90 border-2 border-amber-400 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 pb-3">
+                <div>
+                    <h3 class="text-sm sm:text-base font-black text-amber-950 flex items-center gap-2">
+                        <span>⏳</span> Short Items / Backorder Tracker (Item-wise & Dealer-wise)
+                    </h3>
+                    <p class="text-[11px] text-amber-800 font-semibold mt-0.5">Stock aate hi niche kisi bhi dealer par click karke seedha bill/dispatch process karein taki billing miss na ho.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="bg-white border border-amber-300 text-amber-950 text-xs font-black px-3 py-1.5 rounded-xl shadow-2xs">${shortOrders.length} Orders</span>
+                    <span class="bg-white border border-amber-300 text-rose-700 text-xs font-black px-3 py-1.5 rounded-xl shadow-2xs">${totalShortPcs} Pcs Short</span>
+                    <span class="bg-amber-500 text-white text-xs font-black px-3 py-1.5 rounded-xl shadow-2xs">₹${totalBlockedVal.toLocaleString('en-IN')} Blocked</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[340px] overflow-y-auto pr-1 hide-scrollbar">
+                ${itemsHtml}
+            </div>
+        </div>
+    `;
+}
+
 // Helper to format clean tel: dial number (handles 10-digit Indian numbers & +91)
 function formatDialPhone(rawPhone) {
     if (!rawPhone) return '';
@@ -382,6 +456,7 @@ function renderPipeline() {
     // Separate pending and completed orders
     let pendingOrders = filteredData.filter(o => !o.isFullyCompleted);
     let completedOrders = filteredData.filter(o => o.isFullyCompleted || o.completedStages >= STAGE_NAMES.length);
+    let shortBackorders = pendingOrders.filter(isShortBackorderOrder);
     
     let stageCounts = Array(STAGE_NAMES.length).fill(0); 
     let shopPendingCount = {};
@@ -420,6 +495,19 @@ function renderPipeline() {
                 <span class="${activeStageFilter === 'completed' ? 'bg-white text-emerald-800' : 'bg-slate-100 text-slate-700 border border-slate-200'} px-2 py-0.5 rounded-lg text-xs font-black">${completedOrders.length}</span>
             </div>
         </div>
+
+        <!-- SHORT / BACKORDER TAB -->
+        <div 
+            onclick="setStageFilter('short')" 
+            class="snap-start cursor-pointer ${activeStageFilter === 'short' ? 'bg-amber-500 border-amber-500 text-white shadow-md' : 'bg-white border-amber-300 text-amber-900 hover:bg-amber-50 shadow-xs'} flex flex-col justify-between p-3 rounded-xl border min-w-[140px] shrink-0 transition-all"
+        >
+            <span class="${activeStageFilter === 'short' ? 'text-amber-100' : 'text-amber-600'} text-[10px] font-extrabold uppercase tracking-wider mb-1">⏳ Backorder</span>
+            <span class="${activeStageFilter === 'short' ? 'text-white' : 'text-slate-900'} text-sm font-extrabold mb-2">Short Items</span>
+            <div class="flex items-center justify-between mt-auto pt-2 border-t ${activeStageFilter === 'short' ? 'border-amber-400' : 'border-amber-100'}">
+                <span class="text-[10px] ${activeStageFilter === 'short' ? 'text-amber-100' : 'text-amber-700'} font-bold">PENDING</span>
+                <span class="${shortBackorders.length > 0 ? (activeStageFilter === 'short' ? 'bg-white text-amber-800' : 'bg-rose-100 text-rose-700 border border-rose-200') : (activeStageFilter === 'short' ? 'bg-amber-600 text-amber-100' : 'bg-slate-100 text-slate-500 border border-slate-200')} px-2 py-0.5 rounded-lg text-xs font-black">${shortBackorders.length}</span>
+            </div>
+        </div>
     `;
     
     STAGE_NAMES.forEach((name, idx) => {
@@ -454,6 +542,8 @@ function renderPipeline() {
     let displayOrders = [];
     if (activeStageFilter === 'completed') {
         displayOrders = completedOrders;
+    } else if (activeStageFilter === 'short') {
+        displayOrders = shortBackorders;
     } else if (activeStageFilter !== null) {
         displayOrders = pendingOrders.filter(o => o.completedStages === activeStageFilter);
     } else {
@@ -666,6 +756,11 @@ function renderPipeline() {
             child.remove();
         }
     });
+    const oldBoPanel = document.getElementById('backorderSummaryPanel');
+    if (oldBoPanel && oldBoPanel.remove) oldBoPanel.remove();
+    if (activeStageFilter === 'short' && shortBackorders.length > 0) {
+        grid.insertAdjacentHTML('afterbegin', buildBackorderSummaryHtml(shortBackorders));
+    }
 }
 
 function openModal(orderId) {
@@ -752,6 +847,46 @@ function openModal(orderId) {
     });
 
     let extraSectionsHtml = "";
+
+    // 0. Pending Backorder / Short Items Reminder for this Dealer (Prevents Forgotten Billing!)
+    try {
+        const allList = (window.appData && Array.isArray(window.appData.rawArray)) ? window.appData.rawArray : [];
+        const curShopNorm = String(order.shopName || '').trim().toLowerCase();
+        const curPhoneNorm = String(order.phone || '').replace(/\D/g, '').slice(-10);
+        const dealerPendingShorts = allList.filter(other => {
+            if (!other || other.orderId === order.orderId) return false;
+            if (!isShortBackorderOrder(other)) return false;
+            const oShop = String(other.shopName || '').trim().toLowerCase();
+            const oPhone = String(other.phone || '').replace(/\D/g, '').slice(-10);
+            return (curShopNorm && oShop === curShopNorm) || (curPhoneNorm.length >= 10 && oPhone === curPhoneNorm);
+        });
+        if (dealerPendingShorts.length > 0) {
+            const shortRowsHtml = dealerPendingShorts.map(so => {
+                const sItems = getPhysicalOrderItems(so.items || []).map(it => `${it.name} ×${it.qty || 1}`).join(', ');
+                return `
+                    <div class="bg-white border border-rose-200 rounded-xl p-2.5 flex items-center justify-between gap-2 shadow-2xs">
+                        <div class="min-w-0">
+                            <span class="text-xs font-black text-rose-800 block">${so.orderId} • ₹${Number(so.totalValue || 0).toLocaleString('en-IN')}</span>
+                            <span class="text-[11px] font-bold text-slate-700 block truncate">${sItems || 'Short items pending'}</span>
+                        </div>
+                        <button onclick="openModal('${so.orderId}')" class="shrink-0 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black px-2.5 py-1.5 rounded-lg shadow-2xs transition">Open ➔</button>
+                    </div>
+                `;
+            }).join('');
+            extraSectionsHtml += `
+                <div class="mb-5 bg-rose-50 border-2 border-rose-400 rounded-2xl p-4 shadow-xs space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-black text-rose-950 flex items-center gap-1.5"><span>⚠️</span> BACKORDER ALERT: Is Dealer ke ${dealerPendingShorts.length} Purane Short Items Pending Hain!</span>
+                        <span class="bg-rose-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">BILLING REMINDER</span>
+                    </div>
+                    <p class="text-[11px] text-rose-800 font-semibold">Agar ye items stock me aa gaye hain toh is bill ke saath dispatch karna na bhulein:</p>
+                    <div class="space-y-1.5">${shortRowsHtml}</div>
+                </div>
+            `;
+        }
+    } catch(boErr) {
+        console.warn("Backorder reminder notice:", boErr);
+    }
 
     // 1. Dealer Comment Callout Box (Clean White Theme)
     extraSectionsHtml += `
