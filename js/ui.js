@@ -1331,6 +1331,7 @@ function openModal(orderId) {
                 }
 
                 if (stageNum === 9) { 
+                    inputHtml += `<div class="mb-3 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-bold flex items-start gap-2"><span class="text-base">📞</span><span><b>CRM Calling Workflow:</b> Final Call ab <b>CRM App</b> ke <b>"📞 Step 9"</b> tab se hota hai. Wahan call karke submit karne par ye step automatically complete ho jayega.</span></div>`;
                     if (dialNumberGlobal) {
                         inputHtml += `<a href="tel:${dialNumberGlobal}" target="_top" class="w-full mt-2 mb-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-base flex items-center justify-center gap-2"><span>📞</span> Direct Call Dealer (${order.phone})</a>`;
                     }
