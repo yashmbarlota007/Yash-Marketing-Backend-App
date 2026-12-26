@@ -1364,7 +1364,26 @@ function openModal(orderId) {
                 inputHtml += `<div id="previewBox_${stageNum}" class="flex flex-wrap gap-2 mt-3 hidden bg-slate-50 p-2 rounded-xl border border-slate-200"></div><div class="flex items-center justify-between mt-2 bg-emerald-50 rounded-xl px-3 py-1.5 border border-emerald-200 hidden" id="fileStatusContainer_${stageNum}"><p id="fileStatusText_${stageNum}" class="text-[10px] font-black text-emerald-800 py-2 hidden"></p><button id="clearFilesBtn_${stageNum}" onclick="clearQueuedFiles(${stageNum})" class="text-[10px] font-bold text-rose-600 hidden px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 hover:bg-rose-100">Clear Files</button></div>`;
 
                 if (stageNum === 9) { 
-                    inputHtml += `<div class="mt-4"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 block">Customer Rating</label><input type="number" id="ratingInput" min="1" max="5" placeholder="Enter Score (1-5)" class="w-full bg-slate-50 border border-slate-300 focus:border-blue-500 rounded-xl p-3 text-slate-900 outline-none font-black text-xl text-center shadow-inner"></div>`;
+                    inputHtml += `
+                        <div class="mt-4 space-y-3 bg-slate-50 border border-slate-200 p-4 rounded-xl">
+                            <input type="hidden" id="stage9Satisfaction" value="">
+                            <input type="hidden" id="ratingInput" value="">
+                            <div>
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 block">Order Kaisa Tha? (Select Option) *</label>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <button type="button" id="stage9BtnSatisfied" onclick="window.selectStage9Satisfaction && window.selectStage9Satisfaction('Satisfied')" class="py-3.5 px-3 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-400 text-slate-800 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95">
+                                        <span>😊</span> Satisfied
+                                    </button>
+                                    <button type="button" id="stage9BtnNotSatisfied" onclick="window.selectStage9Satisfaction && window.selectStage9Satisfaction('Not Satisfied')" class="py-3.5 px-3 rounded-xl border-2 border-slate-200 bg-white hover:border-rose-400 text-slate-800 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95">
+                                        <span>😞</span> Not Satisfied
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label id="stage9CommentLabel" class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5 block">Dealer Comment / Problem (Optional)</label>
+                                <textarea id="stage9Comment" rows="3" placeholder="Agar order me koi problem hai ya dealer ne kuch kaha hai toh yahan likhein..." class="w-full bg-white border border-slate-300 focus:border-blue-500 rounded-xl p-3 text-slate-900 outline-none font-medium text-xs shadow-2xs"></textarea>
+                            </div>
+                        </div>`;
                 }
 
                 inputHtml += `<button id="submitBtn_${stageNum}" onclick="submitStage(${stageNum})" class="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl shadow-md transition-all active:scale-95 text-base">Execute & Proceed</button>`;
@@ -2316,4 +2335,31 @@ window.activateStage6DealerPickup = function() {
     if (tSel) tSel.value = 'Hand Delivery (Counter Handover)';
     if (box) box.classList.remove('hidden');
     if (nameInput) nameInput.focus();
+};
+
+window.selectStage9Satisfaction = function(choice) {
+    const satInput = document.getElementById('stage9Satisfaction');
+    const ratingInput = document.getElementById('ratingInput');
+    const btnSat = document.getElementById('stage9BtnSatisfied');
+    const btnNotSat = document.getElementById('stage9BtnNotSatisfied');
+    const commentLabel = document.getElementById('stage9CommentLabel');
+    const commentBox = document.getElementById('stage9Comment');
+
+    if (satInput) satInput.value = choice;
+    if (ratingInput) ratingInput.value = choice === 'Satisfied' ? '5' : '1';
+
+    if (choice === 'Satisfied') {
+        if (btnSat) btnSat.className = "py-3.5 px-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95";
+        if (btnNotSat) btnNotSat.className = "py-3.5 px-3 rounded-xl border-2 border-slate-200 bg-white hover:border-rose-400 text-slate-600 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95";
+        if (commentLabel) commentLabel.innerHTML = 'Dealer Comment / Feedback (Optional)';
+        if (commentBox) commentBox.className = "w-full bg-white border border-slate-300 focus:border-blue-500 rounded-xl p-3 text-slate-900 outline-none font-medium text-xs shadow-2xs";
+    } else {
+        if (btnNotSat) btnNotSat.className = "py-3.5 px-3 rounded-xl border-2 border-rose-600 bg-rose-50 text-rose-800 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95";
+        if (btnSat) btnSat.className = "py-3.5 px-3 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-400 text-slate-600 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-95";
+        if (commentLabel) commentLabel.innerHTML = '<span class="text-rose-600">Problem / Complaint Likhein (Required) *</span>';
+        if (commentBox) {
+            commentBox.className = "w-full bg-rose-50/40 border-2 border-rose-400 focus:border-rose-600 rounded-xl p-3 text-slate-900 outline-none font-medium text-xs shadow-2xs";
+            if (commentBox.focus) commentBox.focus();
+        }
+    }
 };
