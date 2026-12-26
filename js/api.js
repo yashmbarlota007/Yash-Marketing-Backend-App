@@ -539,13 +539,24 @@ async function submitStage(stageNum) {
         }
 
         if (stageNum === 9) { 
-            const rating = document.getElementById('ratingInput')?.value;
-            if (!rating) { 
-                alert("Customer Rating is mandatory."); 
+            const satisfaction = (document.getElementById('stage9Satisfaction')?.value || '').trim();
+            const rating = (document.getElementById('ratingInput')?.value || '').trim();
+            const feedbackComment = (document.getElementById('stage9Comment')?.value || '').trim();
+
+            if (!satisfaction && !rating) { 
+                alert("Kripya 'Satisfied' ya 'Not Satisfied' select karein!"); 
                 if (btn) { btn.disabled = false; btn.innerText = "Execute & Proceed"; btn.classList.remove('opacity-70', 'cursor-not-allowed'); } 
                 return; 
             }
-            payload.rating = rating;
+            if (satisfaction === 'Not Satisfied' && !feedbackComment) {
+                alert("Dealer Not Satisfied hai — kripya niche comment box me problem likhein!");
+                if (btn) { btn.disabled = false; btn.innerText = "Execute & Proceed"; btn.classList.remove('opacity-70', 'cursor-not-allowed'); }
+                return;
+            }
+            payload.rating = rating || (satisfaction === 'Satisfied' ? '5' : '1');
+            payload.satisfaction = satisfaction || (Number(rating) >= 3 ? 'Satisfied' : 'Not Satisfied');
+            if (feedbackComment) payload.comment = feedbackComment;
+            payload.actionText = (payload.satisfaction === 'Satisfied' ? '😊 Satisfied' : '😞 Not Satisfied') + (feedbackComment ? ' | Comment: ' + feedbackComment : '');
         }
 
         if (stageNum === 3) { 
