@@ -609,7 +609,7 @@ async function compressImage(file) {
     }
 
     const fileName = (file.name || "proof.jpg").replace(/\.[^/.]+$/, "") + ".jpg";
-    const MAX_DIM = 1200; // Optimal HD resolution for invoices, barcodes & box photos (120-180 KB)
+    const MAX_DIM = 960; // Mobile-safe HD resolution (lowers Android iframe RAM spike)
 
     // Strategy 1: Hardware-accelerated createImageBitmap (Instant decode, very low RAM footprint on Android/Samsung)
     if (typeof window !== 'undefined' && 'createImageBitmap' in window) {
@@ -645,7 +645,8 @@ async function compressImage(file) {
                 if (ctx) {
                     ctx.drawImage(bitmap, 0, 0, width, height);
                     try { bitmap.close(); } catch(e){}
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+                    canvas.width = 0; canvas.height = 0; // Free GPU backing store immediately
                     const base64 = dataUrl.split(',')[1] || '';
                     if (base64.length > 100) {
                         return {
