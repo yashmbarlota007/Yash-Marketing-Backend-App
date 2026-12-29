@@ -1159,18 +1159,18 @@ function openModal(orderId) {
                 if (url.includes("http")) {
                     hasFiles = true;
                     if (stageNum === 9 || stageNum === 7 || url.toLowerCase().includes("audio")) {
-                        let streamUrl = url;
-                        let driveMatch = url.match(/\/d\/(.*?)\//);
-                        if (driveMatch && driveMatch[1]) { 
-                            streamUrl = `https://drive.google.com/uc?export=download&id=${driveMatch[1]}`; 
-                        }
+                        let driveMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+                        let driveId = driveMatch && driveMatch[1] ? driveMatch[1] : '';
+                        let playerHtml = driveId
+                            ? `<iframe src="https://drive.google.com/file/d/${driveId}/preview" class="w-full h-24 rounded-xl border border-slate-200 bg-white" allow="autoplay"></iframe>`
+                            : `<audio controls src="${url}" class="h-10 w-full outline-none bg-white rounded border border-slate-200"></audio>`;
                         previewHtml += `
                             <div class="mt-2 bg-slate-50 rounded-xl border border-slate-200 p-3 shadow-2xs">
-                                <p class="text-[10px] font-bold text-blue-700 mb-2">🎤 Call Recording</p>
-                                <audio controls src="${streamUrl}" class="h-10 w-full outline-none bg-white rounded border border-slate-200"></audio>
-                                <a href="${url}" target="_blank" class="block mt-2 text-[9px] text-center font-bold text-slate-500 hover:text-slate-800 underline uppercase tracking-widest transition-colors">
-                                    Click to Open in Google Drive ↗
-                                </a>
+                                <div class="flex items-center justify-between mb-2">
+                                    <p class="text-[10px] font-bold text-blue-700">🎤 Call Recording (In-App Player)</p>
+                                    <a href="${url}" target="_blank" class="text-[9px] font-bold text-slate-500 hover:text-blue-700 underline">Drive ↗</a>
+                                </div>
+                                ${playerHtml}
                             </div>`; 
                     } else { 
                         let imgThumbnailUrl = url;
