@@ -344,13 +344,23 @@ function resolveProductDetails(item) {
     let qty = parseInt(item.qty || item.quantity || 1, 10);
     if (isNaN(qty) || qty <= 0) qty = 1;
 
+    let rawImgField = String(item.image || item.ImageURL || '').trim();
+    let embeddedOrderRate = /^\d+(\.\d+)?$/.test(rawImgField) ? parseFloat(rawImgField) : 0;
+
     let unitPrice = parseFloat(item.unitPrice || item.DealerPrice || item.dealerPrice || item.rate || item.price || 0);
     if (isNaN(unitPrice)) unitPrice = 0;
+    if (embeddedOrderRate > 0) {
+        // GAS stores the exact order unit rate inside item.image when numeric; prefer it over catalog MRP
+        unitPrice = embeddedOrderRate;
+    }
 
     let totalValue = parseFloat(item.totalValue !== undefined && item.totalValue !== null && item.totalValue !== "" ? item.totalValue : 0);
     if (isNaN(totalValue)) totalValue = 0;
+    if (embeddedOrderRate > 0) {
+        totalValue = unitPrice * qty;
+    }
 
-    let imageUrl = formatCatalogImageUrl(item.image || item.ImageURL || '');
+    let imageUrl = formatCatalogImageUrl(rawImgField);
     let brandName = String(item.brand || item.Brand || '').trim();
 
     // Check for product codes like YM1192, Product YM1192, YM-0980, etc.
