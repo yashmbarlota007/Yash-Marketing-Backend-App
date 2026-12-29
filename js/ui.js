@@ -1023,8 +1023,8 @@ function openModal(orderId) {
             const resolvedImg = enriched.image || (typeof formatCatalogImageUrl === 'function' ? formatCatalogImageUrl(item.image) : (String(item.image || '').startsWith('http') ? item.image : '')) || '';
             const safeBadge = String((enriched.brand && enriched.brand !== 'Unknown' ? enriched.brand : enriched.name || 'YM')).replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'YM';
             let imgTag = resolvedImg ? `<img src="${resolvedImg}" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=${safeBadge.slice(0,2)}&background=eff6ff&color=1e3a8a&bold=true';" class="w-12 h-12 object-contain rounded bg-white p-1 shrink-0 shadow-sm">` : `<div class="w-12 h-12 bg-blue-50 text-blue-900 rounded flex items-center justify-center text-[10px] font-black shrink-0 border border-blue-200">${safeBadge}</div>`;
-            let itemRate = parseFloat(item.unitPrice || enriched.unitPrice || 0);
-            let itemTotal = parseFloat(item.totalValue && item.totalValue > 0 ? item.totalValue : (enriched.totalValue || (itemRate * parseInt(item.qty || 1))));
+            let itemRate = parseFloat(enriched.unitPrice > 0 ? enriched.unitPrice : (item.unitPrice || 0));
+            let itemTotal = parseFloat(enriched.totalValue > 0 ? enriched.totalValue : ((item.totalValue && item.totalValue > 0) ? item.totalValue : (itemRate * parseInt(item.qty || 1))));
 
             itemsHtml += `
                 <div class="flex items-start gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 hover:border-slate-300 transition-all">
