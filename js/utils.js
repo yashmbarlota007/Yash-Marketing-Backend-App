@@ -230,7 +230,7 @@ function formatCatalogImageUrl(url) {
 function buildLiveCatalogIndex(liveProductsList) {
     const idx = { byCode: {}, byNormName: {}, byCompactName: {}, items: [] };
 
-    const upsertEntry = (entry) => {
+    const addEntry = (entry) => {
         if (!entry || !entry.name) return;
         const code = String(entry.code || '').trim().toUpperCase();
         const normName = normalizeCatalogText(entry.name);
@@ -239,43 +239,28 @@ function buildLiveCatalogIndex(liveProductsList) {
         const normImg = formatCatalogImageUrl(entry.image || '');
         const normBrand = String(entry.brand || '').trim();
 
-        const mergeInto = (existing) => {
-            if (!existing) {
-                const created = {
-                    code,
-                    name: entry.name,
-                    price: normPrice,
-                    image: normImg,
-                    brand: normBrand,
-                    tokens: normName.split(' ').filter(Boolean)
-                };
-                idx.items.push(created);
-                return created;
+        // For static fallback, NEVER overwrite or merge into any live product
+        if (!entry.isLive) {
+            if ((code && idx.byCode[code]) || (normName && idx.byNormName[normName]) || (compName && idx.byCompactName[compName])) {
+                return;
             }
-            if (normPrice > 0 && (!existing.price || existing.price <= 0)) existing.price = normPrice;
-            else if (normPrice > 0 && entry.isLive) existing.price = normPrice;
-            if (normImg && (!existing.image || entry.isLive)) existing.image = normImg;
-            if (normBrand && (!existing.brand || entry.isLive)) existing.brand = normBrand;
-            return existing;
-        };
+        }
 
-        let targetObj = (code && idx.byCode[code]) || idx.byNormName[normName] || idx.byCompactName[compName] || null;
-        targetObj = mergeInto(targetObj);
-        if (code) idx.byCode[code] = targetObj;
-        if (normName) idx.byNormName[normName] = targetObj;
-        if (compName) idx.byCompactName[compName] = targetObj;
+        const obj = {
+            code,
+            name: entry.name,
+            price: normPrice,
+            image: normImg,
+            brand: normBrand,
+            tokens: normName.split(' ').filter(Boolean)
+        };
+        idx.items.push(obj);
+        if (code && (!idx.byCode[code] || entry.isLive)) idx.byCode[code] = obj;
+        if (normName && (!idx.byNormName[normName] || entry.isLive)) idx.byNormName[normName] = obj;
+        if (compName && (!idx.byCompactName[compName] || entry.isLive)) idx.byCompactName[compName] = obj;
     };
 
-    // 1. Seed with built-in static catalog (by BOTH code and name!)
-    const staticMap = window.PRODUCT_CATALOG || {};
-    Object.keys(staticMap).forEach(code => {
-        const arr = staticMap[code];
-        if (Array.isArray(arr) && arr[0]) {
-            upsertEntry({ code, name: arr[0], price: arr[1] || 0, image: '', brand: '', isLive: false });
-        }
-    });
-
-    // 2. Overlay live Dealer Sheet products from localStorage cache or parameter
+    // 1. Index LIVE Dealer Sheet products FIRST (Single Source of Truth)
     let liveList = Array.isArray(liveProductsList) ? liveProductsList : null;
     if (!liveList) {
         try {
@@ -296,10 +281,19 @@ function buildLiveCatalogIndex(liveProductsList) {
             const img = String(p.ImageURL || p.imageURL || p.image || '').trim();
             const brand = String(p.Brand || p.brand || '').trim();
             if (pName) {
-                upsertEntry({ code, name: pName, price: dp, image: img, brand, isLive: true });
+                addEntry({ code, name: pName, price: dp, image: img, brand, isLive: true });
             }
         });
     }
+
+    // 2. Seed remaining fallback entries from static PRODUCT_CATALOG only if missing from live sheet
+    const staticMap = window.PRODUCT_CATALOG || {};
+    Object.keys(staticMap).forEach(code => {
+        const arr = staticMap[code];
+        if (Array.isArray(arr) && arr[0]) {
+            addEntry({ code, name: arr[0], price: arr[1] || 0, image: '', brand: '', isLive: false });
+        }
+    });
 
     window.LIVE_PRODUCT_INDEX = idx;
     return idx;
