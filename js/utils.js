@@ -220,6 +220,10 @@ function formatCatalogImageUrl(url) {
         let fileId = dMatch ? dMatch[1] : (idMatch ? idMatch[1] : '');
         if (fileId) return `https://drive.google.com/thumbnail?id=${fileId}&sz=w600`;
     }
+    // Reject non-URLs like numeric prices ("1225"), "N/A", etc. so live catalog lookup can fill the real image
+    if (!/^https?:\/\//i.test(u) && !/^data:image\//i.test(u)) {
+        return '';
+    }
     return u;
 }
 
