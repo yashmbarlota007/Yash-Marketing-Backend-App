@@ -1020,7 +1020,7 @@ function openModal(orderId) {
     if (displayList && displayList.length > 0) {
         displayList.forEach(item => {
             const enriched = (typeof resolveProductDetails === 'function') ? resolveProductDetails(item) : item;
-            const resolvedImg = item.image || enriched.image || '';
+            const resolvedImg = enriched.image || (typeof formatCatalogImageUrl === 'function' ? formatCatalogImageUrl(item.image) : (String(item.image || '').startsWith('http') ? item.image : '')) || '';
             const safeBadge = String((enriched.brand && enriched.brand !== 'Unknown' ? enriched.brand : enriched.name || 'YM')).replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'YM';
             let imgTag = resolvedImg ? `<img src="${resolvedImg}" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=${safeBadge.slice(0,2)}&background=eff6ff&color=1e3a8a&bold=true';" class="w-12 h-12 object-contain rounded bg-white p-1 shrink-0 shadow-sm">` : `<div class="w-12 h-12 bg-blue-50 text-blue-900 rounded flex items-center justify-center text-[10px] font-black shrink-0 border border-blue-200">${safeBadge}</div>`;
             let itemRate = parseFloat(item.unitPrice || enriched.unitPrice || 0);
@@ -1323,7 +1323,7 @@ function openModal(orderId) {
                     if (stockItems.length === 0) stockItems = order.items || [];
                     stockItems.forEach((item, idx) => {
                         const enriched = (typeof resolveProductDetails === 'function') ? resolveProductDetails(item) : item;
-                        const resolvedImg = item.image || enriched.image || '';
+                        const resolvedImg = enriched.image || (typeof formatCatalogImageUrl === 'function' ? formatCatalogImageUrl(item.image) : (String(item.image || '').startsWith('http') ? item.image : '')) || '';
                         let imgTag = resolvedImg ? `<img src="${resolvedImg}" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=YM&background=eff6ff&color=1e3a8a&bold=true';" class="w-16 h-16 object-contain rounded-lg bg-white p-1 shrink-0 shadow-sm border border-slate-200">` : `<div class="w-16 h-16 bg-blue-50 text-blue-900 rounded-lg flex items-center justify-center text-xs font-black shrink-0 border border-blue-200">YM</div>`;
                         inputHtml += `<div class="flex flex-col bg-white p-4 rounded-xl border-2 border-slate-200 hover:border-blue-500 transition-all shadow-xs"><div class="flex items-start gap-4"><input type="checkbox" id="chk_item_${idx}" checked class="w-6 h-6 rounded border-slate-300 text-blue-600 focus:ring-blue-500 mt-1 cursor-pointer shrink-0">${imgTag}<div class="flex-1 min-w-0"><h4 class="text-sm font-black text-slate-900 leading-snug break-words">${item.name}</h4><div class="mt-3 flex items-center justify-between bg-slate-50 p-2 rounded-lg border border-slate-200"><span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Process Qty:</span><input type="number" id="qty_item_${idx}" value="${item.qty}" max="${item.qty}" min="0" class="w-20 bg-white text-blue-700 text-base font-black p-1.5 rounded-lg border border-slate-300 text-center outline-none focus:border-blue-500"></div></div></div></div>`;
                     });
