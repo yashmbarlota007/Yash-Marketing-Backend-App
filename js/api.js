@@ -327,7 +327,7 @@ async function fetchOrders(isSilent = false) {
             // Save dataset snapshot to localStorage so next boot is 0ms instant
             try {
                 localStorage.setItem('ym_orders_cache_v1', JSON.stringify({
-                    data: incoming,
+                    data: incoming.slice(0, 120),
                     settings: response.settings || window.appSettings || {},
                     timestamp: Date.now()
                 }));
