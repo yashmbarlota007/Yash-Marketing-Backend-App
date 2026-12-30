@@ -998,8 +998,8 @@ function openModal(orderId) {
                         <a href="tel:${dialNumberGlobal || order.phone}" target="_top" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black flex items-center gap-1 shadow-2xs transition active:scale-95">
                             <span>📞</span> Call
                         </a>
-                        <a href="https://api.whatsapp.com/send?phone=${waModalPhone}" target="_blank" class="px-3 py-1.5 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#128C7E] font-bold flex items-center gap-1 border border-[#25D366]/30 shadow-2xs transition">
-                            <span>💬</span> WhatsApp
+                        <a href="https://api.whatsapp.com/send?text=${encodeURIComponent('Namaste ' + order.shopName + ' (' + order.orderId + '): ')}" target="_blank" class="px-3 py-1.5 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#128C7E] font-bold flex items-center gap-1 border border-[#25D366]/30 shadow-2xs transition">
+                            <span>💬</span> WA Group
                         </a>
                     </div>
                 ` : ''}
@@ -1299,14 +1299,13 @@ function openModal(orderId) {
                     console.warn(`WARNING: Order ${order.orderId} is missing phone number data.`);
                 }
                 
-                let waUrl = cleanPhone 
-                    ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(finalMsg)}` 
-                    : `https://api.whatsapp.com/send?text=${encodeURIComponent(finalMsg)}`;
+                // Always open WhatsApp Group/Chat Picker (no ?phone= so it does not force personal chat)
+                let waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(finalMsg)}`;
 
                 const directCallBtnHtml = dialNumberGlobal
                     ? `<a href="tel:${dialNumberGlobal}" target="_top" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl flex justify-center items-center gap-2 shadow-md transition-all active:scale-95 mb-3 text-sm"><span>📞</span> Direct Call Dealer (${order.phone})</a>`
                     : '';
-                inputHtml += `<div class="mt-4 mb-4"><p class="text-[10px] text-slate-400 mb-2 uppercase tracking-widest">Step 1: Communication</p>${directCallBtnHtml}<a href="${waUrl}" target="_blank" class="w-full bg-[#25D366] hover:bg-[#128C7E] text-white font-black py-3 rounded-xl flex justify-center items-center gap-2 shadow-lg transition-all active:scale-95 mb-3">Send WhatsApp Message</a><label class="flex items-center gap-3 cursor-pointer bg-pink-500/10 border border-pink-500/30 p-3 rounded-xl hover:bg-pink-500/20 transition-colors"><input type="checkbox" id="noResponse_${stageNum}" class="w-5 h-5 rounded border-slate-600 bg-slate-800 text-pink-500 cursor-pointer shrink-0"><span class="text-[11px] text-pink-400 font-black uppercase tracking-widest text-wrap-custom">Dealer Didn't Respond / Ignore</span></label></div>`;
+                inputHtml += `<div class="mt-4 mb-4"><p class="text-[10px] text-slate-400 mb-2 uppercase tracking-widest">Step 1: Communication</p>${directCallBtnHtml}<a href="${waUrl}" target="_blank" class="w-full bg-[#25D366] hover:bg-[#128C7E] text-white font-black py-3 rounded-xl flex justify-center items-center gap-2 shadow-lg transition-all active:scale-95 mb-3"><span>💬</span> Send to Dealer WhatsApp Group</a><label class="flex items-center gap-3 cursor-pointer bg-pink-500/10 border border-pink-500/30 p-3 rounded-xl hover:bg-pink-500/20 transition-colors"><input type="checkbox" id="noResponse_${stageNum}" class="w-5 h-5 rounded border-slate-600 bg-slate-800 text-pink-500 cursor-pointer shrink-0"><span class="text-[11px] text-pink-400 font-black uppercase tracking-widest text-wrap-custom">Dealer Didn't Respond / Ignore</span></label></div>`;
                 
                 if (stageNum === 7 && isCod) { 
                     inputHtml += `<div class="bg-indigo-900/20 p-3 rounded-xl border border-indigo-500/30 mb-4"><p class="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2 mb-2"><span class="text-indigo-400">🎤</span> Upload Call Recording (Mandatory for COD)</p><input type="file" accept="audio/*" class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:font-black file:bg-indigo-600 file:text-white bg-[#0B1121] p-1.5 rounded-xl border border-slate-700 cursor-pointer" onchange="handleFileSelection(this, ${stageNum})"><div id="previewBox_${stageNum}" class="flex flex-wrap gap-2 mt-3 hidden bg-slate-50 p-2 rounded-xl border border-slate-200"></div><div class="flex items-center justify-between mt-2 bg-emerald-50 rounded-xl px-3 py-1.5 border border-emerald-200 hidden" id="fileStatusContainer_${stageNum}"><p id="fileStatusText_${stageNum}" class="text-[10px] font-black text-emerald-800 py-2 hidden"></p><button id="clearFilesBtn_${stageNum}" onclick="clearQueuedFiles(${stageNum})" class="text-[10px] font-bold text-rose-600 hidden px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 hover:bg-rose-100">Clear</button></div></div>`;
@@ -2223,7 +2222,7 @@ window.loadUpiScreenshotIntoModal = async function(order) {
         let cleanPhone = (order.phone || "").toString().replace(/\D/g, '');
         if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
         let waText = encodeURIComponent(`Namaste ${order.shopName},\n\nAapka order ${order.orderId} (Rakam: ₹${order.totalValue}) prapt hua hai. Kripya iska UPI Payment Screenshot yahan WhatsApp par share karein taki hum dispatch process aage bada sakein.\n\n- Yash Marketing`);
-        let waUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${waText}`;
+        let waUrl = `https://api.whatsapp.com/send?text=${waText}`;
 
         box.innerHTML = `
             <div class="p-3.5 bg-amber-50 border border-amber-200 rounded-xl space-y-2.5">
@@ -2256,7 +2255,7 @@ window.showUpiScreenshotModal = async function(orderId) {
         let cleanPhone = (order.phone || "").toString().replace(/\D/g, '');
         if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
         let waText = encodeURIComponent(`Namaste ${order.shopName},\n\nAapka order ${order.orderId} (Rakam: ₹${order.totalValue}) ka UPI Payment Screenshot bhejiye.\n\n- Yash Marketing`);
-        window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${waText}`, '_blank');
+        window.open(`https://api.whatsapp.com/send?text=${waText}`, '_blank');
         return;
     }
 
