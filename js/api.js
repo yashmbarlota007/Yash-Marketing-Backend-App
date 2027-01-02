@@ -129,7 +129,9 @@ async function gasRequest(payloadObj, retries = 2) {
             };
             if (controller) fetchOptions.signal = controller.signal;
 
-            const res = await fetch(API_URL, fetchOptions);
+            const bustUrl = API_URL + (API_URL.includes('?') ? '&' : '?') + 't=' + Date.now();
+            fetchOptions.cache = 'no-store';
+            const res = await fetch(bustUrl, fetchOptions);
             if (timeoutId) clearTimeout(timeoutId);
             
             const textResponse = await res.text();
@@ -152,7 +154,12 @@ async function gasRequest(payloadObj, retries = 2) {
     throw new Error("Failed to fetch: Check internet or Google Apps Script URL.");
 }
 
+window._isFetchingOrders = false;
 async function fetchOrders(isSilent = false) {
+    if (isSilent && window._isFetchingOrders) {
+        return; // Prevent overlapping 1.5MB requests from piling up on TV
+    }
+    window._isFetchingOrders = true;
     const grid = document.getElementById('orderGrid');
     
     // Instant cache hydration on initial boot: never let staff see blank screen or wait 20s
@@ -405,6 +412,8 @@ async function fetchOrders(isSilent = false) {
                 }
             }
         }
+    } finally {
+        window._isFetchingOrders = false;
     }
 }
 
