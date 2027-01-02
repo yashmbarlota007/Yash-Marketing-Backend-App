@@ -278,19 +278,28 @@ function showDashboard(name, role) {
         if (staffArea) staffArea.classList.remove('hidden');
     }
 
-    fetchOrders(false);
-    if (autoRefreshInterval) clearInterval(autoRefreshInterval);
-    
-    // Faster refresh for TV (10 seconds) so new orders & alarms trigger quickly
-    const refreshRate = isTv ? 6000 : 15000;
-    
-    autoRefreshInterval = setInterval(() => { 
-        if (document.getElementById('orderModal').classList.contains('hidden') &&
-            document.getElementById('searchModal').classList.contains('hidden') &&
-            document.getElementById('handoverModal').classList.contains('hidden')) {
-            fetchOrders(true); 
-        }
-    }, refreshRate); 
+    if (autoRefreshInterval) clearTimeout(autoRefreshInterval);
+    window._tvPollingToken = (window._tvPollingToken || 0) + 1;
+    const myPollToken = window._tvPollingToken;
+
+    // Sequential zero-overlap polling: TV refreshes 3s after previous fetch completes; Staff 12s
+    async function scheduleNextSync(initial) {
+        if (myPollToken !== window._tvPollingToken) return;
+        try {
+            const currentlyTv = window.isTvMode || (typeof isTvModeActive === 'function' && isTvModeActive());
+            const modalsClosed = document.getElementById('orderModal').classList.contains('hidden') &&
+                document.getElementById('searchModal').classList.contains('hidden') &&
+                document.getElementById('handoverModal').classList.contains('hidden');
+            if (initial || currentlyTv || modalsClosed) {
+                await fetchOrders(!initial);
+            }
+        } catch(e) {}
+        if (myPollToken !== window._tvPollingToken) return;
+        const currentlyTvNow = window.isTvMode || (typeof isTvModeActive === 'function' && isTvModeActive());
+        const delay = currentlyTvNow ? 3000 : 12000;
+        autoRefreshInterval = setTimeout(() => scheduleNextSync(false), delay);
+    }
+    scheduleNextSync(true); 
 }
 
 function switchToTvMode() {
@@ -389,3 +398,9 @@ function applyDateFilter() {
 
 
 
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && typeof fetchOrders === 'function' && currentUserName) {
+        fetchOrders(true);
+    }
+});
